@@ -601,7 +601,7 @@
         }
       ],
       "takenAt": {
-        "server/users.go": "b8b8faf5176d",
+        "server/users.go": "e080e7e59e05",
         "web/src/components/UserMenu.tsx": "4ba4d341b446",
         "web/src/theme.css": "6a5de72d7e2c"
       },
@@ -699,7 +699,7 @@
         }
       ],
       "takenAt": {
-        "server/users.go": "b8b8faf5176d",
+        "server/users.go": "e080e7e59e05",
         "web/src/theme.css": "6a5de72d7e2c"
       },
       "element": ".dialog"
