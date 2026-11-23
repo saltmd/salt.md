@@ -723,6 +723,15 @@ func (s *Server) applySnapshot(room *collabRoom, conn *collabConn, data []byte) 
 	if !room.compacting || conn != room.compactConn || upTo != room.compactSeq {
 		return // unsolicited, superseded, or answer to an expired request
 	}
+	// A connection the server has already shut down may have missed a frame:
+	// enqueue drops an update for a slow consumer and closes it, and frames
+	// already on the wire still arrive while the close completes. Its picture
+	// can lack that update, and the rows a snapshot replaces are deleted, so
+	// the update would be in neither table. compacting stays set; leave()
+	// clears it when this connection goes.
+	if conn.isClosed() {
+		return
+	}
 	if upTo <= 0 || upTo > room.seq {
 		room.clearCompactLocked()
 		return

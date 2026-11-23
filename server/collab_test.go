@@ -402,6 +402,51 @@ func TestCollabCompactionResetsPendingBytes(t *testing.T) {
 
 // readSnapshotRequest reads frames until the room asks for a snapshot and
 // returns the seq it asked for.
+// A connection the server has shut down may have been shut down exactly
+// because it missed an update (a slow consumer's queue was full), so its
+// snapshot is refused even when it answers the open request. The same answer
+// from an open connection is taken, which shows the refusal is the guard's.
+func TestCollabSnapshotFromClosedConnectionIsRefused(t *testing.T) {
+	s := testServer(t)
+	owner, _ := signedIn(t, s, "owner@example.test")
+	ws := s.firstWorkspaceOf(t, owner)
+	page := s.makePage(t, ws, owner, "", "Page", `{}`)
+	for i := 1; i <= 3; i++ {
+		if _, err := s.db.Exec(`INSERT INTO yjs_updates (page_id, seq, data) VALUES (?, ?, ?)`, page, i, []byte{byte(i)}); err != nil {
+			t.Fatalf("seed update %d: %v", i, err)
+		}
+	}
+	frame := make([]byte, 9, 13)
+	frame[0] = frameSnapshot
+	binary.BigEndian.PutUint64(frame[1:9], 3)
+	frame = append(frame, "snap"...)
+	counts := func() (state, rows int) {
+		s.db.QueryRow(`SELECT COUNT(*) FROM yjs_state WHERE page_id = ?`, page).Scan(&state)
+		s.db.QueryRow(`SELECT COUNT(*) FROM yjs_updates WHERE page_id = ?`, page).Scan(&rows)
+		return
+	}
+
+	closed := &collabConn{done: make(chan struct{})}
+	room := &collabRoom{pageID: page, conns: map[*collabConn]struct{}{closed: {}}, loaded: true, seq: 3, pending: 3}
+	room.compacting, room.compactConn, room.compactSeq, room.compactAt = true, closed, 3, time.Now()
+	close(closed.done) // what shutdown does first
+	s.applySnapshot(room, closed, frame)
+	if state, rows := counts(); state != 0 || rows != 3 {
+		t.Fatalf("closed connection's snapshot: yjs_state rows = %d, yjs_updates rows = %d; want 0 and 3", state, rows)
+	}
+	if !room.compacting || room.compactConn != closed {
+		t.Fatalf("the open request was cleared; leave() is what clears it")
+	}
+
+	open := &collabConn{done: make(chan struct{})}
+	room.conns[open] = struct{}{}
+	room.compactConn = open
+	s.applySnapshot(room, open, frame)
+	if state, rows := counts(); state != 1 || rows != 0 {
+		t.Fatalf("open connection's snapshot: yjs_state rows = %d, yjs_updates rows = %d; want 1 and 0", state, rows)
+	}
+}
+
 func readSnapshotRequest(t *testing.T, ctx context.Context, conn *websocket.Conn) int64 {
 	t.Helper()
 	for {
