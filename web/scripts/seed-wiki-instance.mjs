@@ -150,5 +150,19 @@ const pages = await call('GET', '/api/pages');
 const welcome = pages.find((p) => p.title === 'Welcome to salt.md');
 if (welcome) await call('POST', `/api/pages/${welcome.id}/share`, {});
 
+// The Groups tab (server/groupsync.go): two invented directory groups mapped to
+// the workspace, with an invented directory and app. The sync stays OFF, so the
+// instance never calls Microsoft with any of it.
+await call('PUT', '/api/admin/group-sync', {
+  enabled: false,
+  tenant: '6f9c2b1e-0d4a-4c3b-9e8f-1a2b3c4d5e6f',
+  clientId: '7d4e1f2a-3b5c-4d6e-8f90-1a2b3c4d5e6f',
+  secret: 'invented-for-the-screenshots',
+  mappings: [
+    { groupId: '11111111-1111-4111-8111-111111111111', workspaceId: ws, role: 'member' },
+    { groupId: '22222222-2222-4222-8222-222222222222', workspaceId: ws, role: 'admin' },
+  ],
+});
+
 console.log(`\n  seeded ${BASE}: ${pages.length} pages, 2 collections, ${rows.length} rows`);
 console.log(`  now: node scripts/shoot-wiki.mjs\n`);

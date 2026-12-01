@@ -78,6 +78,8 @@ the same as a security group.
 
 ## What you enter in salt.md
 
+![The Groups tab: directory groups mapped to workspaces and roles, and the run buttons.](img/admin-groups.png)
+
 Account menu (your avatar) → **Instance settings** → the **Groups** tab. The
 tab is only there for the instance owner; the server refuses everybody else,
 and refuses API tokens even when they belong to the owner.

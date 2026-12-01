@@ -205,7 +205,7 @@
       "takenAt": {
         "web/src/blocks.tsx": "24e5bb4899aa",
         "web/src/components/Editor.tsx": "12d0e15283d0",
-        "web/src/styles.css": "a8566907cdbc",
+        "web/src/styles.css": "d369eab3a1d7",
         "web/src/theme.css": "6a5de72d7e2c"
       }
     },
@@ -569,7 +569,7 @@
         }
       ],
       "takenAt": {
-        "web/src/components/UserMenu.tsx": "4ba4d341b446",
+        "web/src/components/UserMenu.tsx": "eb8cd8c2dbe2",
         "web/src/theme.css": "6a5de72d7e2c"
       },
       "element": ".dialog"
@@ -602,7 +602,7 @@
       ],
       "takenAt": {
         "server/users.go": "e080e7e59e05",
-        "web/src/components/UserMenu.tsx": "4ba4d341b446",
+        "web/src/components/UserMenu.tsx": "eb8cd8c2dbe2",
         "web/src/theme.css": "6a5de72d7e2c"
       },
       "element": ".dialog"
@@ -737,7 +737,7 @@
         }
       ],
       "takenAt": {
-        "web/src/components/AdminSettings.tsx": "6713e2be48ac",
+        "web/src/components/AdminSettings.tsx": "cf754e2864f7",
         "server/instance.go": "c35df9908986",
         "web/src/theme.css": "6a5de72d7e2c"
       },
@@ -776,8 +776,52 @@
         }
       ],
       "takenAt": {
-        "web/src/components/AdminSettings.tsx": "6713e2be48ac",
-        "server/oauth.go": "b780fe12f191",
+        "web/src/components/AdminSettings.tsx": "cf754e2864f7",
+        "server/oauth.go": "5aeb0c383722",
+        "web/src/theme.css": "6a5de72d7e2c"
+      },
+      "element": ".dialog"
+    },
+    {
+      "id": "admin-groups",
+      "page": "groups.md",
+      "caption": "The Groups tab: directory groups mapped to workspaces and roles, and the run buttons.",
+      "shows": [
+        "web/src/components/GroupSync.tsx",
+        "web/src/components/AdminSettings.tsx",
+        "server/groupsync_http.go",
+        "web/src/theme.css"
+      ],
+      "steps": [
+        {
+          "goto": "/"
+        },
+        {
+          "click": ".user-menu-btn"
+        },
+        {
+          "click": ".menu >> text=Instance settings"
+        },
+        {
+          "waitFor": ".dialog"
+        },
+        {
+          "wait": 700
+        },
+        {
+          "click": ".dialog >> text=\"Groups\""
+        },
+        {
+          "hover": ".group-sync-run"
+        },
+        {
+          "wait": 600
+        }
+      ],
+      "takenAt": {
+        "web/src/components/GroupSync.tsx": "70e0027455bd",
+        "web/src/components/AdminSettings.tsx": "cf754e2864f7",
+        "server/groupsync_http.go": "1770857e5116",
         "web/src/theme.css": "6a5de72d7e2c"
       },
       "element": ".dialog"
@@ -816,9 +860,9 @@
         }
       ],
       "takenAt": {
-        "web/src/components/AdminSettings.tsx": "6713e2be48ac",
-        "server/mail_oauth.go": "0f9335f373b5",
-        "server/admin.go": "f54e70b1eea7",
+        "web/src/components/AdminSettings.tsx": "cf754e2864f7",
+        "server/mail_oauth.go": "ab928e614b91",
+        "server/admin.go": "a0b2920a28b9",
         "web/src/theme.css": "6a5de72d7e2c"
       },
       "element": ".dialog"
@@ -855,7 +899,7 @@
         }
       ],
       "takenAt": {
-        "web/src/components/AdminSettings.tsx": "6713e2be48ac",
+        "web/src/components/AdminSettings.tsx": "cf754e2864f7",
         "web/src/theme.css": "6a5de72d7e2c"
       },
       "element": ".dialog"
@@ -893,7 +937,7 @@
         }
       ],
       "takenAt": {
-        "web/src/components/AdminSettings.tsx": "6713e2be48ac",
+        "web/src/components/AdminSettings.tsx": "cf754e2864f7",
         "server/webhooks.go": "49e796d4fa6b",
         "web/src/theme.css": "6a5de72d7e2c"
       },
@@ -933,7 +977,7 @@
       ],
       "element": ".dialog",
       "takenAt": {
-        "web/src/components/AdminSettings.tsx": "6713e2be48ac",
+        "web/src/components/AdminSettings.tsx": "cf754e2864f7",
         "server/export_html.go": "c6d050d8e19d",
         "web/src/theme.css": "6a5de72d7e2c"
       }
@@ -971,7 +1015,7 @@
         }
       ],
       "takenAt": {
-        "web/src/components/AdminSettings.tsx": "6713e2be48ac",
+        "web/src/components/AdminSettings.tsx": "cf754e2864f7",
         "server/backup.go": "7a2fc9954d76",
         "web/src/theme.css": "6a5de72d7e2c"
       },
@@ -1005,9 +1049,9 @@
         }
       ],
       "takenAt": {
-        "web/src/components/AdminSettings.tsx": "6713e2be48ac",
-        "server/admin.go": "f54e70b1eea7",
-        "server/lifecycle_account.go": "131f7e3f91c2",
+        "web/src/components/AdminSettings.tsx": "cf754e2864f7",
+        "server/admin.go": "a0b2920a28b9",
+        "server/lifecycle_account.go": "bb4c997808a6",
         "web/src/theme.css": "6a5de72d7e2c"
       },
       "element": ".dialog"
