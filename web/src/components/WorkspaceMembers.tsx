@@ -12,6 +12,8 @@ interface Member {
   name: string;
   email: string;
   role: Role;
+  /** Given by the group sync and untouched since (server/groupsync.go). */
+  fromGroup?: boolean;
 }
 
 const roleLabel = (r: Role): string =>
@@ -119,6 +121,14 @@ export default function WorkspaceMembers({
             <div key={m.userId} className="user-row">
               <span className="user-row-name">
                 {m.name} {m.userId === myUserId && <span className="prop-empty">{t('(you)')}</span>}
+                {m.fromGroup && (
+                  <span
+                    className="member-from-group"
+                    title={t('Given by a Microsoft group. Change it here and it is yours: the group sync leaves it alone from then on.')}
+                  >
+                    {t('from a group')}
+                  </span>
+                )}
               </span>
               <span className="user-row-email">{m.email}</span>
               {isAdmin && m.userId !== myUserId ? (

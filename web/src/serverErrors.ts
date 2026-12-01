@@ -34,6 +34,40 @@ export function serverMessage(code: string, fallback: string, data?: ErrorData):
     case 'account_disabled':
       return t('This account has been deactivated. Talk to an admin.');
 
+    // ---- workspaces from Microsoft groups (server/groupsync.go) ----
+    case 'oauth_no_group':
+      return t('Your Microsoft account is in none of the groups that have access here. Ask your administrator.');
+    case 'oauth_group_check_failed':
+      return withDetail(t('Your group memberships could not be checked, so no account was created. Please try again later.'));
+    case 'group_sync_tenant_invalid':
+      return t('The directory must be given as its ID (a GUID), not as a domain.');
+    case 'group_sync_group_invalid':
+      return withDetail(t('A group must be given as its object ID (a GUID).'));
+    case 'group_sync_workspace_unknown':
+      return t('A mapped workspace does not exist.');
+    case 'group_sync_workspace_personal':
+      return t('A personal space cannot be given out by a group.');
+    case 'group_sync_role_invalid':
+      return t('Unknown role.');
+    case 'group_sync_not_ready':
+      return t('The sync needs the directory ID, an app with its secret and at least one mapping.');
+    case 'group_sync_no_mappings':
+      return t('There is no mapping to check yet.');
+    case 'group_sync_off':
+      return t('Switch the sync on before running it. Checking works while it is off.');
+    case 'group_sync_app':
+      return withDetail(t('Microsoft did not accept the app for the group sync. Check the directory ID, the app ID and the secret.'));
+    case 'group_sync_denied':
+      return withDetail(
+        t('Microsoft refused: the app lacks the permissions GroupMember.Read.All and User.Read.All, or the admin consent for them.'),
+      );
+    case 'group_sync_group_missing':
+      return withDetail(t('A mapped group does not exist in the directory.'));
+    case 'group_sync_failed':
+      return withDetail(t('The group sync failed. Nothing was changed.'));
+    case 'group_sync_busy':
+      return t('A sync is already running. Try again in a moment.');
+
     // ---- read-only workspaces ----
     case 'workspace_read_only':
       return t('You can only read this workspace, so nothing can be created or reordered in it.');

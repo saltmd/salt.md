@@ -894,6 +894,8 @@ func (s *Server) handleAddWorkspaceMember(w http.ResponseWriter, r *http.Request
 	}
 	s.db.Exec(`INSERT INTO workspace_members (workspace_id, user_id, role) VALUES (?, ?, ?)
 		ON CONFLICT(workspace_id, user_id) DO UPDATE SET role = excluded.role`, wsID, uid, normalizeRole(body.Role))
+	// Set by hand from now on: the group sync leaves it alone (groupsync.go).
+	s.noteHandMembership(wsID, uid)
 	writeJSON(w, map[string]bool{"ok": true})
 }
 
@@ -917,6 +919,10 @@ type memberJSON struct {
 	// disclosed: both are visible to fellow members wherever a person appears.
 	Color  string `json:"color"`
 	Avatar string `json:"avatar"`
+	// Given by the group sync and untouched since (groupsync.go). Whoever
+	// manages the workspace should see that a group, not a person, put them
+	// there; changing it by hand makes it theirs.
+	FromGroup bool `json:"fromGroup,omitempty"`
 }
 
 // handleListMembers lists a workspace's members. Any member may view the roster.
@@ -927,7 +933,7 @@ func (s *Server) handleListMembers(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	rows, err := s.db.Query(`
-		SELECT u.id, u.name, u.email, m.role, COALESCE(u.color, ''), COALESCE(u.avatar, '')
+		SELECT u.id, u.name, u.email, m.role, COALESCE(u.color, ''), COALESCE(u.avatar, ''), m.source
 		FROM workspace_members m
 		JOIN users u ON u.id = m.user_id
 		WHERE m.workspace_id = ? ORDER BY m.role, u.name`, wsID)
@@ -939,7 +945,9 @@ func (s *Server) handleListMembers(w http.ResponseWriter, r *http.Request) {
 	list := []memberJSON{}
 	for rows.Next() {
 		var m memberJSON
-		rows.Scan(&m.UserID, &m.Name, &m.Email, &m.Role, &m.Color, &m.Avatar)
+		var source string
+		rows.Scan(&m.UserID, &m.Name, &m.Email, &m.Role, &m.Color, &m.Avatar, &source)
+		m.FromGroup = source == sourceGroup
 		list = append(list, m)
 	}
 	writeJSON(w, list)
@@ -1015,6 +1023,7 @@ func (s *Server) handleUpdateMember(w http.ResponseWriter, r *http.Request) {
 		httpError(w, 400, "cannot demote the last admin")
 		return
 	}
+	before := s.workspaceRole(target, wsID)
 	res, err := s.db.Exec(`UPDATE workspace_members SET role = ? WHERE workspace_id = ? AND user_id = ?`, role, wsID, target)
 	if err != nil {
 		httpError(w, 500, err.Error())
@@ -1023,6 +1032,11 @@ func (s *Server) handleUpdateMember(w http.ResponseWriter, r *http.Request) {
 	if n, _ := res.RowsAffected(); n == 0 {
 		httpError(w, 404, "member not found")
 		return
+	}
+	// A role changed by hand is the person's decision, and the group sync never
+	// changes it back (groupsync.go).
+	if before != role {
+		s.noteHandMembership(wsID, target)
 	}
 	writeJSON(w, map[string]bool{"ok": true})
 }
@@ -1085,6 +1099,8 @@ func (s *Server) handleRemoveMember(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	// Taken away by hand: when a group gave it, the sync must not give it back.
+	s.noteHandRemoval(wsID, target, me)
 	s.db.Exec(`DELETE FROM workspace_members WHERE workspace_id = ? AND user_id = ?`, wsID, target)
 	writeJSON(w, map[string]bool{"ok": true})
 }
@@ -1232,7 +1248,7 @@ func (s *Server) handleAccessOverview(w http.ResponseWriter, r *http.Request) {
 	}
 	wsRows.Close()
 
-	mRows, err := s.db.Query(`SELECT user_id, workspace_id, role FROM workspace_members`)
+	mRows, err := s.db.Query(`SELECT user_id, workspace_id, role, source FROM workspace_members`)
 	if err != nil {
 		httpError(w, 500, err.Error())
 		return
@@ -1241,6 +1257,7 @@ func (s *Server) handleAccessOverview(w http.ResponseWriter, r *http.Request) {
 		UserID      string `json:"userId"`
 		WorkspaceID string `json:"workspaceId"`
 		Role        string `json:"role"`
+		FromGroup   bool   `json:"fromGroup,omitempty"`
 	}
 	// Only memberships of the workspaces visible above — otherwise the list
 	// would give away who sits in the ones not shown.
@@ -1251,7 +1268,9 @@ func (s *Server) handleAccessOverview(w http.ResponseWriter, r *http.Request) {
 	memberships := []mem{}
 	for mRows.Next() {
 		var m mem
-		if mRows.Scan(&m.UserID, &m.WorkspaceID, &m.Role) == nil && shown[m.WorkspaceID] {
+		var source string
+		if mRows.Scan(&m.UserID, &m.WorkspaceID, &m.Role, &source) == nil && shown[m.WorkspaceID] {
+			m.FromGroup = source == sourceGroup
 			memberships = append(memberships, m)
 		}
 	}
@@ -1320,12 +1339,16 @@ func (s *Server) handleAdminMembership(w http.ResponseWriter, r *http.Request) {
 		httpError(w, 400, "cannot remove the last admin of "+wsName)
 		return
 	}
+	// Either way the decision is a person's, and the group sync respects it
+	// (groupsync.go).
 	if body.Role == "none" {
+		s.noteHandRemoval(body.WorkspaceID, body.UserID, me.ID)
 		s.db.Exec(`DELETE FROM workspace_members WHERE workspace_id = ? AND user_id = ?`, body.WorkspaceID, body.UserID)
 	} else {
 		s.db.Exec(`INSERT INTO workspace_members (workspace_id, user_id, role) VALUES (?, ?, ?)
 			ON CONFLICT(workspace_id, user_id) DO UPDATE SET role = excluded.role`,
 			body.WorkspaceID, body.UserID, normalizeRole(body.Role))
+		s.noteHandMembership(body.WorkspaceID, body.UserID)
 	}
 	writeJSON(w, map[string]bool{"ok": true})
 }

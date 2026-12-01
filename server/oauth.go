@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
@@ -327,7 +328,10 @@ func (s *Server) handleOAuthCallback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	email, name, verified, tid := parseIDToken(tok.IDToken)
+	email, name, verified, tid, oid := parseIDToken(tok.IDToken)
+	if pname != "microsoft" {
+		tid, oid = "", ""
+	}
 	if pname == "microsoft" && !s.msTenantAdmits(tid) {
 		loginErrorRedirect(w, r, "oauth_wrong_tenant", "This Microsoft account belongs to a different organisation than the one this instance is set up for.")
 		return
@@ -345,14 +349,43 @@ func (s *Server) handleOAuthCallback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// The group sync speaks for this sign-in when it is on and the account comes
+	// from the directory it reads (groupsync.go). Its groups are asked for
+	// before anything else, because they decide whether an account may be
+	// created at all.
+	syncDir := ""
+	var memberOf map[string]bool
+	var groupErr error
+	if oid != "" && s.groupSyncOn() && tid == s.groupSyncTenant() && tid != "" {
+		syncDir = tid
+		ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
+		memberOf, groupErr = s.signInGroups(ctx, oid)
+		cancel()
+	}
+
 	// Sign in only over a CONFIRMED email. An address set by the account
 	// itself (and therefore unconfirmed) must not establish an OAuth identity —
 	// otherwise somebody could hijack a colleague's future SSO sign-in.
-	var uid string
-	// disabled = 0: otherwise a deactivated account would fetch itself a fresh
-	// session over the SSO route, although the old one ended on deactivation.
-	err = s.db.QueryRow(`SELECT id FROM users WHERE email = ? AND email_verified = 1 AND disabled = 0`, email).Scan(&uid)
-	if err != nil {
+	//
+	// A Microsoft account linked before is found by its directory ID first:
+	// renamed in the directory, it would otherwise arrive as a stranger and,
+	// with the group sync on, be given a second account.
+	uid, disabled, disabledBy, byOID := s.oauthAccount(email, tid, oid)
+	if uid != "" && disabled {
+		// A deactivated account does not fetch itself a fresh session over the
+		// SSO route, although the old one ended on deactivation. One exception:
+		// the sync switched it off because the directory had blocked it, and the
+		// directory has just let this very account sign in. Blocked no longer.
+		//
+		// The very account: found by its directory ID, not by its address. An
+		// address is handed on when somebody leaves, and the newcomer who gets it
+		// must not wake up the account of the person who had it.
+		if syncDir == "" || !byOID || disabledBy != disabledByGroup || !s.reenableFromDirectory(uid) {
+			loginErrorRedirect(w, r, "account_disabled", "This account has been deactivated. Talk to an admin.")
+			return
+		}
+	}
+	if uid == "" {
 		// If an UNconfirmed account holds this address, that is a squatter: do
 		// not create (email is UNIQUE) and do not quietly sign in.
 		var squat int
@@ -361,11 +394,38 @@ func (s *Server) handleOAuthCallback(w http.ResponseWriter, r *http.Request) {
 			loginErrorRedirect(w, r, "oauth_email_squatter", "This address belongs to an account that has not confirmed it. Please sign in with a password or contact your administrator.")
 			return
 		}
-		uid, err = s.oauthCreateUser(email, name)
+		if syncDir != "" {
+			// The groups decide, in place of the registration policy: an account
+			// for a member of a mapped group, none for anybody else.
+			if groupErr != nil {
+				_, _, detail := groupSyncFailure(groupErr)
+				loginErrorRedirect(w, r, "oauth_group_check_failed", "Your group memberships could not be checked, so no account was created. Please try again later.", detail)
+				return
+			}
+			if len(memberOf) == 0 {
+				loginErrorRedirect(w, r, "oauth_no_group", "Your Microsoft account is in none of the groups that have access here. Ask your administrator.")
+				return
+			}
+			uid, err = s.provisionOAuthAccount(email, name)
+			if u := s.userByID(uid); err == nil && u != nil {
+				s.auditGroupChange(syncChange{Kind: "create", UserID: uid, UserName: u.Name, Email: email})
+			}
+		} else {
+			uid, err = s.oauthCreateUser(email, name)
+		}
 		if err != nil {
 			loginErrorRedirect(w, r, "oauth_signup_blocked", "This address cannot create an account here.", err.Error())
 			return
 		}
+	}
+	if oid != "" {
+		s.linkMicrosoftAccount(uid, tid, oid)
+	}
+	if syncDir != "" && groupErr == nil {
+		s.groupSyncSignIn(uid, memberOf)
+	} else if groupErr != nil {
+		// The person signs in with what they had; the next run catches up.
+		s.saveGroupSyncState(nil, groupErr)
 	}
 
 	sessTok, err := s.createSession(uid)
@@ -386,16 +446,17 @@ func (s *Server) handleOAuthCallback(w http.ResponseWriter, r *http.Request) {
 }
 
 // parseIDToken extracts the claims we need from a JWT delivered directly by
-// the token endpoint (no signature check needed on this trust path). tid is
-// Microsoft's: the directory the account signed in through. Google sends none.
-func parseIDToken(jwt string) (email, name string, verified bool, tid string) {
+// the token endpoint (no signature check needed on this trust path). tid and
+// oid are Microsoft's: the directory the account signed in through and the
+// account's ID in it. Google sends neither.
+func parseIDToken(jwt string) (email, name string, verified bool, tid, oid string) {
 	parts := strings.Split(jwt, ".")
 	if len(parts) < 2 {
-		return "", "", false, ""
+		return "", "", false, "", ""
 	}
 	payload, err := base64.RawURLEncoding.DecodeString(parts[1])
 	if err != nil {
-		return "", "", false, ""
+		return "", "", false, "", ""
 	}
 	var claims struct {
 		Email             string `json:"email"`
@@ -403,9 +464,13 @@ func parseIDToken(jwt string) (email, name string, verified bool, tid string) {
 		Name              string `json:"name"`
 		PreferredUsername string `json:"preferred_username"`
 		Tid               string `json:"tid"`
+		// Microsoft's ID of the account inside its directory. Unlike the
+		// address it survives a rename, and it is what the directory's own
+		// member lists are written in (groupsync.go).
+		Oid string `json:"oid"`
 	}
 	if json.Unmarshal(payload, &claims) != nil {
-		return "", "", false, ""
+		return "", "", false, "", ""
 	}
 	email = claims.Email
 	if email == "" && strings.Contains(claims.PreferredUsername, "@") {
@@ -418,7 +483,7 @@ func parseIDToken(jwt string) (email, name string, verified bool, tid string) {
 	case string:
 		verified = v != "false"
 	}
-	return email, claims.Name, verified, claims.Tid
+	return email, claims.Name, verified, strings.ToLower(claims.Tid), strings.ToLower(claims.Oid)
 }
 
 func (s *Server) fetchUserinfo(uiURL, accessToken, fallbackName string) (email, name string) {
@@ -441,6 +506,25 @@ func (s *Server) fetchUserinfo(uiURL, accessToken, fallbackName string) (email, 
 	return ui.Email, ui.Name
 }
 
+// oauthAccount finds the account a sign-in belongs to: by the Microsoft
+// directory ID when one was recorded (byOID), otherwise by the confirmed
+// address. disabled is reported rather than filtered, so a deactivated account
+// is told so instead of being mistaken for a stranger.
+func (s *Server) oauthAccount(email, tid, oid string) (id string, disabled bool, disabledBy string, byOID bool) {
+	var off int
+	if tid != "" && oid != "" {
+		if s.db.QueryRow(`SELECT id, disabled, disabled_by FROM users WHERE ms_tid = ? AND ms_oid = ?`, tid, oid).
+			Scan(&id, &off, &disabledBy) == nil {
+			return id, off != 0, disabledBy, true
+		}
+	}
+	if s.db.QueryRow(`SELECT id, disabled, disabled_by FROM users WHERE email = ? AND email_verified = 1`, email).
+		Scan(&id, &off, &disabledBy) == nil {
+		return id, off != 0, disabledBy, false
+	}
+	return "", false, "", false
+}
+
 // oauthCreateUser applies the instance signup policy and provisions the
 // account with an unusable random password (login happens via OAuth).
 func (s *Server) oauthCreateUser(email, name string) (string, error) {
@@ -454,6 +538,12 @@ func (s *Server) oauthCreateUser(email, name string) (string, error) {
 	default:
 		return "", fmt.Errorf("no account for %s: registration here is by invitation", email)
 	}
+	return s.provisionOAuthAccount(email, name)
+}
+
+// provisionOAuthAccount creates the account once whoever decides has said yes:
+// the registration policy, or the groups of the directory (groupsync.go).
+func (s *Server) provisionOAuthAccount(email, name string) (string, error) {
 	if name = strings.TrimSpace(name); name == "" {
 		name = strings.SplitN(email, "@", 2)[0]
 	}

@@ -181,7 +181,7 @@ func (s *Server) handleMailOAuthCallback(w http.ResponseWriter, r *http.Request)
 		fail("mail_oauth_no_refresh", "No refresh token received. Remove the access in your account settings and connect again.")
 		return
 	}
-	email, _, _, _ := parseIDToken(tok.IDToken)
+	email, _, _, _, _ := parseIDToken(tok.IDToken)
 	if email == "" && prov.userinfoURL != "" && tok.AccessToken != "" {
 		email, _ = s.fetchUserinfo(prov.userinfoURL, tok.AccessToken, "")
 	}

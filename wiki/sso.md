@@ -19,12 +19,13 @@ Everything else stays with salt.md.
 
 - **It does not decide who may have an account.** That is the registration
   policy. See [Who gets an account](#who-gets-an-account) below.
-- **It does not sync groups, roles or workspaces.** An account that arrives this
-  way is an ordinary member with its own personal space. Nobody becomes an admin
-  through SSO, and no directory group becomes a workspace.
-- **It does not deactivate anybody.** Removing a person in your tenant does not
-  remove them here; deactivate the account in **Manage users**. See
-  [Taking access away](#taking-access-away).
+- **On its own it does not sync groups, roles or workspaces.** An account that
+  arrives this way is an ordinary member with its own personal space, and nobody
+  becomes an admin through SSO. For Microsoft there is an optional sync that
+  does exactly that: [Workspaces from Microsoft groups](groups.md).
+- **On its own it does not deactivate anybody.** Removing a person in your
+  tenant does not remove them here; deactivate the account in **Manage users**,
+  or let the group sync do it. See [Taking access away](#taking-access-away).
   ([Administration](administration.md))
 - **It does not replace password sign-in.** There is no switch that turns
   passwords off. The sign-in screen always shows the email and password fields,
@@ -234,13 +235,20 @@ keep two accounts, a surprise if you expected a question.
 
 ## Who gets an account
 
-The address the provider returns (lower-cased) is the only key. salt.md looks
-for an account with that address, and takes it **only if the address is
-confirmed and the account is not deactivated**.
+The address the provider returns (lower-cased) is the key. salt.md looks for an
+account with that address, and takes it **only if the address is confirmed and
+the account is not deactivated**. A deactivated account is told so.
+
+Microsoft adds one step before that: every Microsoft sign-in records which
+directory account it was, and a later sign-in by the same directory account
+finds the same account here even after its address was renamed in the
+directory.
 
 If there is no such account, the instance's registration policy decides
 (the same **Who may register?** setting that governs ordinary sign-up, on the
-same **Access** tab):
+same **Access** tab). The one exception is a Microsoft sign-in from a directory
+whose groups decide, while that sync is on: then the groups decide instead
+([New accounts](groups.md#new-accounts)).
 
 | Policy | What an unknown address gets |
 | --- | --- |
@@ -346,17 +354,12 @@ Two consequences of the address being the key:
 
 ## Taking access away
 
-Removing somebody in your tenant at the provider does not remove them here.
-What does is **Manage users** → pick the person → **Deactivate account**: their
-sessions and API tokens end at once, and the provider button stops signing them
-in.
-
-**The message they get then names the wrong cause.** A deactivated account and
-an account with an unconfirmed address produce the same sentence: *This address
-belongs to an account that has not confirmed it. Please sign in with a password
-or contact your administrator.* If somebody reports that message and their
-address is obviously fine, look for the **deactivated** badge beside their name
-in **Manage users** before looking anywhere else.
+Removing somebody in your tenant at the provider does not remove them here,
+unless the [group sync](groups.md) is on: it deactivates an account whose
+Microsoft account is blocked or deleted. Without it, what does is **Manage
+users** → pick the person → **Deactivate account**: their sessions and API
+tokens end at once, and the provider button stops signing them in with *This
+account has been deactivated. Talk to an admin.*
 
 Neither you nor the owner can be deactivated this way; hand the owner role on
 first. **Delete user** is the owner's alone and takes the person's personal
@@ -380,7 +383,10 @@ out of the address bar, so a reload does not show it again.
 | *Sign-in failed.* | the provider refused the exchange: wrong client secret, or a redirect address that does not match the registered one. Its explanation is in the brackets, or *token response unreadable* if it sent something salt.md could not parse |
 | *The provider did not supply an email address.* | no address in the token and none from the provider's userinfo endpoint |
 | *This Google address is not verified.* | Google only, and Google's own verdict on the address |
-| *This address belongs to an account that has not confirmed it. Please sign in with a password or contact your administrator.* | an account holds this address but it is not confirmed, **or the account is deactivated** |
+| *This address belongs to an account that has not confirmed it. Please sign in with a password or contact your administrator.* | an account holds this address but it is not confirmed |
+| *This account has been deactivated. Talk to an admin.* | the account was deactivated in **Manage users**, or by the group sync because its Microsoft account is blocked |
+| *Your Microsoft account is in none of the groups that have access here. Ask your administrator.* | the [group sync](groups.md) is on, there is no account yet, and the person is in no mapped group |
+| *Your group memberships could not be checked, so no account was created. Please try again later.* | the group sync is on, there is no account yet, and the directory could not be asked |
 | *This Microsoft account belongs to a different organisation than the one this instance is set up for.* | a directory ID is set under **Tenant (optional)** and the token names another directory, or none. Microsoft's own page already turns such accounts away, so this is salt.md catching an answer that should not have come |
 | *This address cannot create an account here.* | no account, and either the registration policy refuses or the account could not be written. The reason is in the brackets: *…registration here is by invitation* and *…may not register here* are the policy, *the account could not be created* is a database problem for the server log |
 | *The session could not be created.* | the sign-in worked and writing the session did not: a database problem, one for the server log |
@@ -445,6 +451,7 @@ personal space with it.
 ## Related
 
 - [Administration](administration.md): the Access tab in full, users, policies
+- [Workspaces from Microsoft groups](groups.md): directory groups deciding who is in which workspace
 - [Account](account.md): sessions, two-factor, changing your address
 - [Reaching it from outside](domain.md): the public base URL and tunnels
 - [Sending email](mail.md): the other thing these credentials are used for

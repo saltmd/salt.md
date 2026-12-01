@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api } from '../api';
 import Portal from './Portal';
 import { useExclusiveModal } from '../modal';
@@ -6,6 +6,7 @@ import { toast } from '../toast';
 import { formatBytes, formatMoment } from '../format';
 import { plural, t } from '../i18n';
 import type { Webhook } from '../types';
+import GroupSyncPanel from './GroupSync';
 
 type Info = Awaited<ReturnType<typeof api.adminInfo>>;
 
@@ -48,7 +49,7 @@ function ConfBlock({ title, text }: { title: string; text: string }) {
 // beside it, so an admin who needs 45 days is not told to pick 30 or 60.
 const AUDIT_PRESETS = ['0', '30', '60', '180', '365'];
 
-export function AdminSettingsModal({ onClose }: { onClose: () => void }) {
+export function AdminSettingsModal({ onClose, isOwner = false }: { onClose: () => void; isOwner?: boolean }) {
   useExclusiveModal(onClose);
   const [s, setS] = useState<Record<string, string>>({});
   const [trustProxy, setTrustProxy] = useState(false);
@@ -66,7 +67,9 @@ export function AdminSettingsModal({ onClose }: { onClose: () => void }) {
   const [passSet, setPassSet] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [loadErr, setLoadErr] = useState<string | null>(null);
-  const [tab, setTab] = useState<'general' | 'access' | 'email' | 'proxy' | 'webhooks' | 'documents' | 'maintenance'>('general');
+  const [tab, setTab] = useState<'general' | 'access' | 'groups' | 'email' | 'proxy' | 'webhooks' | 'documents' | 'maintenance'>('general');
+  // The Groups tab keeps its own draft (GroupSync.tsx); Save stores it too.
+  const groupSaveRef = useRef<(() => Promise<boolean>) | null>(null);
   const [hooks, setHooks] = useState<Webhook[] | null>(null);
   const [hookURL, setHookURL] = useState('');
   const [hookEvents, setHookEvents] = useState<string[]>(['page.created', 'page.updated']);
@@ -212,6 +215,7 @@ export function AdminSettingsModal({ onClose }: { onClose: () => void }) {
       return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : undefined;
     };
     try {
+      if (groupSaveRef.current && !(await groupSaveRef.current())) return;
       await api.putSettings({
         instanceName: s.instanceName,
         signupMode: s.signupMode,
@@ -308,6 +312,8 @@ ingress:
   const TABS: { id: typeof tab; label: string }[] = [
     { id: 'general', label: t('General') },
     { id: 'access', label: t('Access') },
+    // Owner only: a group mapping hands out workspaces in bulk.
+    ...(isOwner ? [{ id: 'groups' as const, label: t('Groups') }] : []),
     { id: 'email', label: t('Email') },
     { id: 'proxy', label: t('Domain & proxy') },
     { id: 'webhooks', label: t('Webhooks') },
@@ -512,6 +518,15 @@ ingress:
                       )}
                     </p>
                   </>
+                )}
+
+                {/* Mounted for as long as the dialog is open, so a draft survives
+                    a look at another tab. display: contents keeps its children
+                    in the settings column. */}
+                {isOwner && (
+                  <div style={{ display: tab === 'groups' ? 'contents' : 'none' }}>
+                    <GroupSyncPanel saveRef={groupSaveRef} />
+                  </div>
                 )}
 
                 {tab === 'email' && (

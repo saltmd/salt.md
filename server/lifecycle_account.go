@@ -301,30 +301,39 @@ func (s *Server) handleSetUserDisabled(w http.ResponseWriter, r *http.Request) {
 		v = 1
 		action = "disable_user"
 	}
-	if _, err := s.db.Exec(`UPDATE users SET disabled = ? WHERE id = ?`, v, id); err != nil {
+	// disabled_by = '': whatever the group sync did before, this is a person's
+	// decision now, and the sync never undoes one (groupsync.go).
+	if _, err := s.db.Exec(`UPDATE users SET disabled = ?, disabled_by = '' WHERE id = ?`, v, id); err != nil {
 		httpError(w, 500, err.Error())
 		return
 	}
 	if body.Disabled {
-		// A deactivated account must not keep running merely because it was
-		// already signed in. Sessions and tokens end at once.
-		s.db.Exec(`DELETE FROM sessions WHERE user_id = ?`, id)
-		s.db.Exec(`DELETE FROM api_tokens WHERE user_id = ?`, id)
-		// Signed-in connections as well. auth refuses them while the account is
-		// off, but they came back to life the day it was switched on again.
-		s.endSignIns(id)
-		// The calendar subscription link does not live in api_tokens but as an
-		// app_settings row — otherwise it would have gone on serving every date
-		// and database in those workspaces indefinitely, with no sign-in.
-		s.db.Exec(`DELETE FROM app_settings WHERE key = ?`, "ics_token_"+id)
-		// And the open editor: the collab socket is only checked when it
-		// connects. Without this, an account deactivated a moment ago carried on
-		// writing happily from an open tab — the lock would not have bitten
-		// until the next page load.
-		s.collab.dropUser(id)
+		s.endAccountAccess(id)
 	}
 	s.audit("human", me.ID, me.Name, action, "", "", target.Name)
 	writeJSON(w, s.userByID(id))
+}
+
+// endAccountAccess ends everything an account is signed in with. It is what
+// deactivating means, whoever does it: an admin, or the group sync when the
+// directory blocks the account (groupsync.go).
+func (s *Server) endAccountAccess(id string) {
+	// A deactivated account must not keep running merely because it was already
+	// signed in. Sessions and tokens end at once.
+	s.db.Exec(`DELETE FROM sessions WHERE user_id = ?`, id)
+	s.db.Exec(`DELETE FROM api_tokens WHERE user_id = ?`, id)
+	// Signed-in connections as well. auth refuses them while the account is
+	// off, but they came back to life the day it was switched on again.
+	s.endSignIns(id)
+	// The calendar subscription link does not live in api_tokens but as an
+	// app_settings row — otherwise it would have gone on serving every date and
+	// database in those workspaces indefinitely, with no sign-in.
+	s.db.Exec(`DELETE FROM app_settings WHERE key = ?`, "ics_token_"+id)
+	// And the open editor: the collab socket is only checked when it connects.
+	// Without this, an account deactivated a moment ago carried on writing
+	// happily from an open tab — the lock would not have bitten until the next
+	// page load.
+	s.collab.dropUser(id)
 }
 
 // seniorMemberName names the longest-serving active member other than the one given.
@@ -384,6 +393,8 @@ func (s *Server) applyDeletion(impact deletionImpact, userID, actorID, actorName
 			LIMIT 1`, ws.ID, userID).Scan(&heir)
 		if heir != "" {
 			s.db.Exec(`UPDATE workspace_members SET role = 'admin' WHERE workspace_id = ? AND user_id = ?`, ws.ID, heir)
+			// The heir is in charge now; no group sync takes that back.
+			s.noteHandMembership(ws.ID, heir)
 			s.db.Exec(`UPDATE workspaces SET owner_id = ? WHERE id = ?`, heir, ws.ID)
 		}
 		s.audit("human", actorID, actorName, "workspace_handover", "", ws.ID,
@@ -401,6 +412,7 @@ func (s *Server) applyDeletion(impact deletionImpact, userID, actorID, actorName
 		}
 		s.db.Exec(`INSERT INTO workspace_members (workspace_id, user_id, role) VALUES (?, ?, 'admin')
 			ON CONFLICT(workspace_id, user_id) DO UPDATE SET role = 'admin'`, ws.ID, ownerID)
+		s.noteHandMembership(ws.ID, ownerID)
 		s.db.Exec(`UPDATE workspaces SET owner_id = ? WHERE id = ?`, ownerID, ws.ID)
 		s.audit("human", actorID, actorName, "workspace_handover", "", ws.ID,
 			fmt.Sprintf("%s taken over (previously %s)", ws.Name, impact.UserName))
@@ -541,6 +553,7 @@ func (s *Server) handleAdoptWorkspace(w http.ResponseWriter, r *http.Request) {
 		httpError(w, 500, err.Error())
 		return
 	}
+	s.noteHandMembership(wsID, me.ID)
 	s.db.Exec(`UPDATE workspaces SET owner_id = ? WHERE id = ? AND owner_id = ''`, me.ID, wsID)
 	s.audit("human", me.ID, me.Name, "workspace_adopted", "", wsID, name)
 	writeJSON(w, map[string]any{"ok": true, "name": name})

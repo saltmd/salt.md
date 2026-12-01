@@ -704,6 +704,8 @@ func (s *Server) handleAcceptInvite(w http.ResponseWriter, r *http.Request) {
 func (s *Server) joinWorkspace(ws, uid, role string) {
 	s.db.Exec(`INSERT INTO workspace_members (workspace_id, user_id, role) VALUES (?, ?, ?)
 		ON CONFLICT(workspace_id, user_id) DO NOTHING`, ws, uid, normalizeRole(role))
+	// Invited by a person: theirs, whatever a group gave before (groupsync.go).
+	s.noteHandMembership(ws, uid)
 }
 
 // domainAllowsSelfSignup reports whether an email may self-register given the

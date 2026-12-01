@@ -52,6 +52,13 @@ type Server struct {
 	// in every real build; set only by tests, whose receiver lives on an address
 	// safeDial refuses by design (see webhooks.go).
 	webhookTransport http.RoundTripper
+	// Workspaces from Microsoft groups (groupsync.go): one run at a time, the
+	// app token between runs, a nudge for the loop, and when an address the
+	// directory did not know was last looked up.
+	groupSyncMu     sync.Mutex
+	graphTok        graphTokenCache
+	groupSyncKick   chan struct{}
+	groupSyncLooked map[string]time.Time
 }
 
 // Close stops background maintenance and releases the database. Call on
@@ -129,6 +136,9 @@ func New(dataDir string, dist fs.FS) (*Server, error) {
 		sharePwRate: newRateLimiter(10, 5),
 		renewals:    map[string]oauthRenewal{},
 		stopCleanup: make(chan struct{}),
+
+		groupSyncKick:   make(chan struct{}, 1),
+		groupSyncLooked: map[string]time.Time{},
 	}
 	if err := s.seed(); err != nil {
 		return nil, err
@@ -158,6 +168,7 @@ func New(dataDir string, dist fs.FS) (*Server, error) {
 	s.backfillSnippets()
 	s.deleteExpiredSessions()
 	s.startCleanup()
+	s.startGroupSync()
 
 	m := s.mux
 	m.HandleFunc("GET /api/health", s.handleHealth)
@@ -225,6 +236,12 @@ func New(dataDir string, dist fs.FS) (*Server, error) {
 	m.HandleFunc("POST /api/admin/audit-prune", s.adminOnly(s.handleAuditPrune))
 	m.HandleFunc("GET /api/admin/access", s.adminOnly(s.handleAccessOverview))
 	m.HandleFunc("PUT /api/admin/membership", s.adminOnly(s.handleAdminMembership))
+	// Workspaces from Microsoft groups. ownerOnly: a mapping hands out
+	// workspaces in bulk, see groupsync_http.go.
+	m.HandleFunc("GET /api/admin/group-sync", s.ownerOnly(s.handleGetGroupSync))
+	m.HandleFunc("PUT /api/admin/group-sync", s.ownerOnly(s.handlePutGroupSync))
+	m.HandleFunc("POST /api/admin/group-sync/run", s.ownerOnly(s.handleRunGroupSync))
+	m.HandleFunc("DELETE /api/admin/group-sync/revoked/{workspaceId}/{userId}", s.ownerOnly(s.handleLiftGroupRevocation))
 	m.HandleFunc("POST /api/users", s.adminOnly(s.handleCreateUser))
 	m.HandleFunc("PATCH /api/users/{id}", s.auth(s.sessionOnly(s.handleUpdateUser)))
 	// ownerOnly, not adminOnly: deleting destroys the account's personal area

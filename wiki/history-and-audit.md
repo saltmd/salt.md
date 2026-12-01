@@ -169,9 +169,11 @@ Who did what, when, and whether it was a person or an agent. Open the **account
 menu** (your name at the bottom of the sidebar) and choose **Activity log**.
 Every signed-in account has it; there is no admin switch.
 
-Each row carries a badge reading *human* or *agent*, the name of whoever acted,
-what they did in plain words, the first 60 characters of the detail in quotation
-marks, and the time. The list loads 50 entries and offers **Load more…** until
+Each row carries a badge reading *human*, *agent* or *automatic*, the name of
+whoever acted, what they did in plain words, the first 60 characters of the
+detail in quotation marks, and the time. *Automatic* is the
+[group sync](groups.md#what-the-log-shows), named **Group sync**, and its rows
+spell out the whole change instead of cutting it off. The list loads 50 entries and offers **Load more…** until
 the history is exhausted; it pages backwards through everything, not just the
 tail. An instance where nothing has happened says *Nothing has happened yet.*
 

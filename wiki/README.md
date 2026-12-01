@@ -89,6 +89,7 @@ lying and `web/scripts/shoot-wiki.mjs` retakes them.
 - [Administration](administration.md): instance settings, accounts, who may register
 - [Reaching your instance](domain.md): the public address, the tunnel, your own proxy
 - [Single sign-on](sso.md): Google and Microsoft, and the failure that wastes an afternoon
+- [Workspaces from Microsoft groups](groups.md): the directory deciding who is in which workspace
 - [Sending email](mail.md): a connected mailbox, or plain SMTP
 - [The desktop app](desktop-app.md): a window onto a server you name
 - [Troubleshooting](troubleshooting.md): real failures and what actually fixes them

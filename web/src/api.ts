@@ -15,6 +15,8 @@ import type {
   User,
   Webhook,
   Workspace,
+  GroupSyncConfig,
+  GroupSyncResult,
 } from './types';
 import { t } from './i18n';
 import type { Prefs } from './i18n';
@@ -253,9 +255,26 @@ export const api = {
 
   listUsers: () => req<User[]>('/api/users'),
   accessOverview: () =>
-    req<{ workspaces: { id: string; name: string }[]; memberships: { userId: string; workspaceId: string; role: string }[] }>('/api/admin/access'),
+    req<{
+      workspaces: { id: string; name: string }[];
+      memberships: { userId: string; workspaceId: string; role: string; fromGroup?: boolean }[];
+    }>('/api/admin/access'),
   setMembership: (userId: string, workspaceId: string, role: string) =>
     req<{ ok: boolean }>('/api/admin/membership', { method: 'PUT', body: JSON.stringify({ userId, workspaceId, role }) }),
+  // Workspaces from Microsoft groups. Owner only (server/groupsync_http.go).
+  groupSync: () => req<GroupSyncConfig>('/api/admin/group-sync'),
+  saveGroupSync: (body: {
+    enabled: boolean;
+    tenant: string;
+    clientId: string;
+    secret?: string;
+    mappings: { groupId: string; workspaceId: string; role: string }[];
+  }) => req<GroupSyncConfig>('/api/admin/group-sync', { method: 'PUT', body: JSON.stringify(body) }),
+  /** apply false: what would change, and nothing changes. */
+  runGroupSync: (apply: boolean) =>
+    req<GroupSyncResult>('/api/admin/group-sync/run', { method: 'POST', body: JSON.stringify({ apply }) }),
+  liftGroupRevocation: (workspaceId: string, userId: string) =>
+    req<GroupSyncConfig>(`/api/admin/group-sync/revoked/${workspaceId}/${userId}`, { method: 'DELETE' }),
   // Break-glass: a time-limited look into somebody else's workspace. Only the
   // owner may request it; the people responsible may view and end it too.
   breakGlass: (workspaceId: string, reason: string) =>

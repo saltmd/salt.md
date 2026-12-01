@@ -10487,3 +10487,74 @@ body:has(.live-down) .update-banner {
 .cp-quote small { display: block; color: var(--muted); margin-top: 4px; }
 .cp-pending { display: flex; gap: 8px; justify-content: space-between; max-height: 100px; overflow: auto; }
 .cp-pending button { background: none; border: 0; color: var(--muted); cursor: pointer; font-size: 18px; align-self: start; }
+
+/* Workspaces from Microsoft groups (GroupSync.tsx): one mapping per row,
+   group ID wide enough to read, the two choices beside it. */
+.group-map-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr) minmax(0, 0.7fr) auto;
+  gap: 6px;
+  align-items: start;
+  flex-shrink: 0;
+}
+.group-map-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.group-map-group .dialog-hint {
+  margin: 0;
+  font-size: 12px;
+}
+@media (max-width: 560px) {
+  .group-map-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .group-map-row > select {
+    grid-column: 1;
+  }
+}
+.group-sync-changes {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 240px;
+  overflow-y: auto;
+}
+/* A run button that cannot run yet has to look it: until the app is set up
+   there is nothing to check, and a button that looks ready and does nothing
+   reads as broken. */
+.group-sync-run .btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+/* What takes access away reads differently from what gives it. */
+.group-sync-remove,
+.group-sync-disable {
+  color: var(--danger);
+}
+.member-from-group {
+  margin-left: 6px;
+  font-size: 10.5px;
+  padding: 1px 6px;
+  border-radius: 8px;
+  background: var(--hover);
+  color: var(--muted);
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+/* The instance settings carry eight tabs for the owner (Groups is the eighth).
+   At 680px the row broke and left Maintenance alone on a second line; 760px
+   holds all eight in English and German. Two classes, after `.dialog.wide`, so
+   this wins without !important; above the small-screen breakpoint only, where
+   every dialog takes the full width anyway. */
+@media (min-width: 769px) {
+  .dialog.settings-dialog {
+    width: min(760px, 94vw);
+  }
+}

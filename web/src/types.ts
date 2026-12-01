@@ -66,7 +66,7 @@ export interface SaltFile {
 export interface AuditEntry {
   id: number;
   createdAt: string;
-  actorType: 'human' | 'agent';
+  actorType: 'human' | 'agent' | 'system';
   actorName: string;
   action: string;
   pageId: string;
@@ -134,6 +134,60 @@ export interface Webhook {
   lastStatus: string;
   lastAt: string;
   secret?: string;
+}
+
+/** Workspaces from Microsoft groups (server/groupsync.go). */
+export interface GroupMapping {
+  groupId: string;
+  /** Microsoft's name for the group, refreshed by every run; empty until one ran. */
+  groupName: string;
+  workspaceId: string;
+  role: string;
+}
+
+/** One thing a sync run does or would do, named for people to read. */
+export interface GroupSyncChange {
+  kind: 'add' | 'role' | 'remove' | 'keep' | 'disable' | 'enable' | 'link' | 'create';
+  userId: string;
+  userName: string;
+  email: string;
+  workspaceId?: string;
+  workspaceName?: string;
+  role?: string;
+  fromRole?: string;
+  groups?: string[];
+  /** Why an account goes off: blocked | deleted. */
+  reason?: string;
+}
+
+export interface GroupSyncResult {
+  at: string;
+  applied: boolean;
+  held: boolean;
+  code?: string;
+  error?: string;
+  detail?: string;
+  changes: GroupSyncChange[];
+  managed: number;
+  losing: number;
+  counts?: Record<string, number>;
+}
+
+export interface GroupSyncConfig {
+  enabled: boolean;
+  tenant: string;
+  signInTenant: string;
+  clientId: string;
+  secretSet: boolean;
+  signInAppSet: boolean;
+  ready: boolean;
+  mappings: GroupMapping[];
+  workspaces: { id: string; name: string }[];
+  /** The roles a workspace knows, highest first: the server's list, so a new
+   *  role appears here without a change to the interface. */
+  roles: string[];
+  state: GroupSyncResult;
+  revoked: { workspaceId: string; workspaceName: string; userId: string; userName: string; revokedAt: string }[];
 }
 
 export interface Revision {

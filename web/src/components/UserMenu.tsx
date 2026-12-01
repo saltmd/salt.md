@@ -9,7 +9,8 @@ import { useExclusiveModal } from '../modal';
 import { formatMoment, formatRelative } from '../format';
 import { plural, t } from '../i18n';
 import { AdminSettingsModal, TwoFAModal, CalendarSubModal } from './AdminSettings';
-import { Key, History, CalendarDays, ShieldCheck, Users, Settings, LogOut, Bot, User as UserIcon, Columns2, Type, Languages, Undo2, Keyboard, SquareArrowOutUpRight } from 'lucide-react';
+import { Key, History, CalendarDays, ShieldCheck, Users, Settings, LogOut, Bot, User as UserIcon, Columns2, Type, Languages, Undo2, Keyboard, SquareArrowOutUpRight, RefreshCw } from 'lucide-react';
+import { describeGroupAudit } from '../groupSyncText';
 import { chordFor } from '../keys';
 import { LanguageTimeModal } from './LanguageTime';
 import { RowOpenModal } from './RowOpenSettings';
@@ -342,7 +343,7 @@ export default function UserMenu({ user, onLogout, onUserChanged, onOpenAgents, 
       {modal === 'calendar' && <CalendarSubModal onClose={() => setModal(null)} />}
       {modal === 'langtime' && <LanguageTimeModal onClose={() => setModal(null)} />}
       {modal === 'rowopen' && <RowOpenModal onClose={() => setModal(null)} />}
-      {modal === 'settings' && <AdminSettingsModal onClose={() => setModal(null)} />}
+      {modal === 'settings' && <AdminSettingsModal onClose={() => setModal(null)} isOwner={user.orgRole === 'owner'} />}
     </div>
   );
 }
@@ -413,6 +414,17 @@ export function ActivityModal({ onClose, pageId, pageTitle }: { onClose: () => v
     // action name, which reads like a bug rather than an entry.
     working_on: t('started working on:'),
     working_on_end: t('finished working on:'),
+    // The group sync (server/groupsync.go), and what the owner did to it.
+    group_member_added: t('gave a workspace:'),
+    group_member_role: t('changed a role:'),
+    group_member_removed: t('took a workspace away:'),
+    group_account_created: t('created an account:'),
+    group_account_disabled: t('deactivated the account:'),
+    group_account_enabled: t('reactivated the account:'),
+    group_account_linked: t('linked an account:'),
+    group_sync_held: t('held back a run:'),
+    group_sync_configured: t('changed the group sync:'),
+    group_revocation_lifted: t('handed back to the group:'),
   };
   return (
     <Portal>
@@ -438,10 +450,16 @@ export function ActivityModal({ onClose, pageId, pageTitle }: { onClose: () => v
             .map((e) => (
             <div key={e.id} className="user-row">
               <span className={'badge ' + (e.actorType === 'agent' ? 'agent-badge' : '')}>
-                {e.actorType === 'agent' ? <><Bot size={12} /> {t('agent')}</> : <><UserIcon size={12} /> {t('human')}</>}
+                {e.actorType === 'agent' ? (
+                  <><Bot size={12} /> {t('agent')}</>
+                ) : e.actorType === 'system' ? (
+                  <><RefreshCw size={12} /> {t('automatic')}</>
+                ) : (
+                  <><UserIcon size={12} /> {t('human')}</>
+                )}
               </span>
               <span className="user-row-name">
-                {e.actorName} {label[e.action] ?? e.action}
+                {e.actorType === 'system' ? t('Group sync') : e.actorName} {label[e.action] ?? e.action}
                 {/* The page by NAME, and clickable. The detail used to trail
                     off in a raw id — the difference between a log you can act on
                     and one you can only read. */}
@@ -460,7 +478,13 @@ export function ActivityModal({ onClose, pageId, pageTitle }: { onClose: () => v
                     </a>
                   </>
                 ) : (
-                  e.detail ? ` “${e.detail.slice(0, 60)}”` : ''
+                  // The group sync writes data, not sentences, so the reader's
+                  // language can say it (groupSyncText.ts).
+                  (() => {
+                    const said = describeGroupAudit(e.action, e.detail ?? '');
+                    if (said) return ` “${said}”`;
+                    return e.detail ? ` “${e.detail.slice(0, 60)}”` : '';
+                  })()
                 )}
               </span>
               {e.revertible && (

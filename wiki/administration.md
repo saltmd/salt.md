@@ -47,8 +47,9 @@ already completed*. The screen itself is in
 ## Instance settings
 
 Seven tabs (**General**, **Access**, **Email**, **Domain & proxy**,
-**Webhooks**, **Documents**, **Maintenance**) and one pair of buttons at the
-bottom, **Cancel** and **Save**.
+**Webhooks**, **Documents**, **Maintenance**), an eighth for the instance owner
+(**Groups**, see [Workspaces from Microsoft groups](groups.md)), and one pair of
+buttons at the bottom, **Cancel** and **Save**.
 **Save** writes the fields of every tab at once, so you can change the instance
 name and the signup policy in one pass. Some controls do **not** wait for Save
 because they act the moment you press them: starting or stopping a tunnel,

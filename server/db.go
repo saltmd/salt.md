@@ -566,6 +566,74 @@ func openDB(path string) (*sql.DB, error) {
 			return nil, fmt.Errorf("migrate users.%s: %w", c[0], err)
 		}
 	}
+	// Workspaces from Microsoft groups (groupsync.go). All additive, and every
+	// default means "nothing to do with the sync", so an instance that never
+	// turns it on reads exactly as before.
+	//
+	//   workspace_members.source  '' = set by a person, 'group' = given by the
+	//                             sync and untouched since. The sync changes and
+	//                             removes only rows it gave; a person editing one
+	//                             makes it theirs.
+	//   users.ms_tid / ms_oid     the Microsoft account behind this one, so a
+	//                             directory member is matched by an ID that
+	//                             survives a renamed address.
+	//   users.ms_state            what the directory said last time: '' unknown,
+	//                             'enabled' or 'blocked'. The sync acts when it
+	//                             CHANGES, so somebody switched back on by hand
+	//                             is not switched off again every 15 minutes.
+	//   users.disabled_by         '' = by a person, 'group_sync' = by the sync,
+	//                             which only ever switches back on what it
+	//                             switched off itself.
+	for _, c := range [][3]string{
+		{"workspace_members", "source", `source TEXT NOT NULL DEFAULT ''`},
+		{"users", "ms_tid", `ms_tid TEXT NOT NULL DEFAULT ''`},
+		{"users", "ms_oid", `ms_oid TEXT NOT NULL DEFAULT ''`},
+		{"users", "ms_state", `ms_state TEXT NOT NULL DEFAULT ''`},
+		{"users", "disabled_by", `disabled_by TEXT NOT NULL DEFAULT ''`},
+	} {
+		if err := ensureColumn(db, c[0], c[1], c[2]); err != nil {
+			return nil, fmt.Errorf("migrate %s.%s: %w", c[0], c[1], err)
+		}
+	}
+	// One account per Microsoft account. Without it two accounts could carry the
+	// same directory ID, and the sync would hand one person's workspaces to both.
+	if _, err := db.Exec(`CREATE UNIQUE INDEX IF NOT EXISTS idx_users_ms ON users(ms_tid, ms_oid) WHERE ms_oid != ''`); err != nil {
+		return nil, fmt.Errorf("create idx_users_ms: %w", err)
+	}
+	for _, stmt := range []string{
+		// Which group gives which workspace with which role. A setting, edited by
+		// the owner; the name is Microsoft's, refreshed on every run.
+		`CREATE TABLE IF NOT EXISTS group_mappings (
+			group_id TEXT NOT NULL,
+			workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+			role TEXT NOT NULL,
+			group_name TEXT NOT NULL DEFAULT '',
+			PRIMARY KEY (group_id, workspace_id)
+		)`,
+		// What the groups give right now, as of the last run. Kept so that a
+		// workspace taken away by hand can be told apart from one the groups
+		// never gave: only the first must stay away.
+		`CREATE TABLE IF NOT EXISTS group_grants (
+			workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+			user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+			role TEXT NOT NULL,
+			groups TEXT NOT NULL DEFAULT '',
+			PRIMARY KEY (workspace_id, user_id)
+		)`,
+		// A workspace somebody took away by hand while a group gave it. The sync
+		// does not give it back until the group stops giving it.
+		`CREATE TABLE IF NOT EXISTS group_revoked (
+			workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+			user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+			revoked_at TEXT NOT NULL,
+			revoked_by TEXT NOT NULL DEFAULT '',
+			PRIMARY KEY (workspace_id, user_id)
+		)`,
+	} {
+		if _, err := db.Exec(stmt); err != nil {
+			return nil, fmt.Errorf("create group sync tables: %w", err)
+		}
+	}
 	// Record the schema/app version so an operator (and future migrations) can
 	// see what a data dir was last written by. Additive, idempotent.
 	db.Exec(`INSERT INTO schema_meta (key, value) VALUES ('version', ?)
