@@ -95,12 +95,18 @@ separately:
    stored file: `{"name":"…pdf","url":"/files/…pdf","size":839680,"page_id":"…"}`.
 
 The address carries no account of its own and needs no header: it acts for the
-credential that asked for it, once. Sending to it again, or after 15 minutes, or
+key that asked for it, once. Sending to it again, or after 15 minutes, or
 after the server restarted, is answered *"upload address unknown, used or
 expired: call upload_file again for a new one"*. When the file arrives, the
-page is checked again: the account must still be able to write it, the
-credential must still be allowed into its workspace, and a deactivated account
-is refused.
+page is checked again: the account must still be able to write it, the key must
+still be allowed into its workspace, and a deactivated account is refused. **The
+key itself must still exist**: deleting the API token or signing out the
+connection ends every address it was given, so a key stopped because it leaked
+cannot go on sending files through them. An account holds at most 20 unused
+addresses at a time.
+
+Addresses are for agents, which arrive with a key or a signed-in connection. In
+the browser, drop the file onto the page.
 
 With a `page_id` the file is attached to that page as a block (an image block
 for `.png`, `.jpg`, `.jpeg`, `.gif` and `.webp`, a file block for everything
@@ -146,7 +152,7 @@ call ([API](api.md)), and both writing the body to disk as it arrives:
 | Default cap per file | 100 MB |
 | Range an admin can set | 1–2048 MB, under **Max. file size per upload (MB)** in [Administration](administration.md) |
 | What the browser refuses on its own | anything over the instance's cap, before sending: *"File too large (120 MB), 100 MB max."* |
-| What an agent may send inline in one MCP request | the file cap plus a third (base64 costs a third) plus 1 MB |
+| What an agent may send inline, as `data_base64` | 16 MB, or the cap if that is lower; anything larger goes to an upload address |
 
 The cap applies to the file itself, whichever way it comes in. A request that
 announces a larger body is refused before any of it is read; one that does not

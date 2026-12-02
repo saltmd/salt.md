@@ -710,6 +710,7 @@
       "caption": "Instance settings: the name and logo everyone sees.",
       "shows": [
         "web/src/components/AdminSettings.tsx",
+        "server/uploads.go",
         "server/instance.go",
         "web/src/theme.css"
       ],

@@ -31,11 +31,18 @@ func newUploadFixture(t *testing.T) uploadFixture {
 	s := testServer(t)
 	uid, cookie := signedIn(t, s, "uploader@example.test")
 	ws := s.firstWorkspaceOf(t, uid)
+	// The agent arrives with a key, as every MCP client does: an upload address
+	// is tied to the key that asked for it.
+	tokID := newID()
+	if _, err := s.db.Exec(`INSERT INTO api_tokens (id, user_id, name, token_hash, scope, created_at)
+		VALUES (?, ?, 'agent', ?, 'write', ?)`, tokID, uid, tokenHash(newID()), now()); err != nil {
+		t.Fatalf("insert token: %v", err)
+	}
 	return uploadFixture{
 		s:      s,
 		uid:    uid,
 		cookie: cookie,
-		u:      &user{ID: uid, Name: "Test"},
+		u:      &user{ID: uid, Name: "Test", TokenKind: tokenKindAPI, TokenScope: "write", TokenID: tokID},
 		ws:     ws,
 		page:   s.makePage(t, ws, uid, "", "Uploads", `{}`),
 	}

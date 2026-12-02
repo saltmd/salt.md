@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -34,12 +35,40 @@ const (
 	uploadTicketTTL = 15 * time.Minute
 	// maxExtLen is the longest extension kept on a stored name, dot included.
 	maxExtLen = 12
+	// maxOpenTickets is how many unused upload addresses one account may hold.
+	// Each is harmless alone; thousands minted by a leaked key in the minutes
+	// before it is revoked are not.
+	maxOpenTickets = 20
+	// maxInlineUploadBytes caps a file sent INSIDE a tool call as base64. That
+	// path holds the whole file in memory several times over (the request, the
+	// decoded bytes), so it gets a small fixed cap of its own, and the instance
+	// limit applies to the streaming paths, where it costs no memory.
+	maxInlineUploadBytes = 16 << 20
 )
 
 var (
 	errUploadTooLarge = errors.New("file too large")
 	errUploadEmpty    = errors.New("no file content")
+	errTooManyTickets = errors.New("too many open upload addresses")
 )
+
+// bodyReadError marks a failure to READ the upload (a cut-off or malformed
+// body), as opposed to failing to store it: the first is the sender's, a 400,
+// the second ours, a 500 that is logged and not echoed.
+type bodyReadError struct{ err error }
+
+func (e bodyReadError) Error() string { return e.err.Error() }
+func (e bodyReadError) Unwrap() error { return e.err }
+
+type bodyReader struct{ r io.Reader }
+
+func (b bodyReader) Read(p []byte) (int, error) {
+	n, err := b.r.Read(p)
+	if err != nil && err != io.EOF {
+		err = bodyReadError{err}
+	}
+	return n, err
+}
 
 // uploadRequest is one file about to be stored.
 type uploadRequest struct {
@@ -104,7 +133,7 @@ func (s *Server) storeUpload(src io.Reader, req uploadRequest) (storedUpload, er
 		return storedUpload{}, err
 	}
 	defer os.Remove(tmp.Name())
-	size, err := io.Copy(tmp, io.LimitReader(src, limit+1))
+	size, err := io.Copy(tmp, io.LimitReader(bodyReader{src}, limit+1))
 	if err == nil {
 		err = tmp.Chmod(0o644)
 	}
@@ -122,7 +151,7 @@ func (s *Server) storeUpload(src io.Reader, req uploadRequest) (storedUpload, er
 
 	name := newID() + cleanExt(req.FileName)
 	path := filepath.Join(s.dataDir, "files", name)
-	if err := os.Rename(tmp.Name(), path); err != nil {
+	if err := moveFile(tmp.Name(), path); err != nil {
 		return storedUpload{}, err
 	}
 	out := storedUpload{Name: name, URL: "/files/" + name, Size: size, PageID: req.PageID}
@@ -141,21 +170,60 @@ func (s *Server) storeUpload(src io.Reader, req uploadRequest) (storedUpload, er
 }
 
 // writeUploadError answers a failed upload: 413 for the limit, 400 for an
-// empty body, 500 for the rest.
+// empty, cut-off or malformed body, and a 500 that names nothing for the rest.
+// What went wrong on our side goes to the log: echoed, it handed the client
+// the absolute paths of the data directory.
 func (s *Server) writeUploadError(w http.ResponseWriter, err error) {
 	var tooLarge *http.MaxBytesError
+	var readErr bodyReadError
 	switch {
 	case errors.Is(err, errUploadTooLarge) || errors.As(err, &tooLarge):
-		httpError(w, http.StatusRequestEntityTooLarge, s.tooLargeMessage())
+		s.writeTooLarge(w)
 	case errors.Is(err, errUploadEmpty):
-		httpError(w, http.StatusBadRequest, "no file content: the request body is empty")
+		httpErrorCode(w, http.StatusBadRequest, "upload_empty", "no file content: the request body is empty")
+	case errors.As(err, &readErr):
+		httpErrorCode(w, http.StatusBadRequest, "upload_malformed", "the upload was cut off or malformed")
 	default:
-		httpError(w, http.StatusInternalServerError, err.Error())
+		log.Printf("upload: %v", err)
+		httpErrorCode(w, http.StatusInternalServerError, "upload_failed", "the file could not be stored")
 	}
+}
+
+func (s *Server) writeTooLarge(w http.ResponseWriter) {
+	httpErrorData(w, http.StatusRequestEntityTooLarge, "upload_too_large", s.tooLargeMessage(),
+		map[string]any{"limit": s.maxUploadBytes() >> 20})
 }
 
 func (s *Server) tooLargeMessage() string {
 	return fmt.Sprintf("file too large: max %d MB", s.maxUploadBytes()>>20)
+}
+
+// moveFile puts a finished upload into place. A rename is the normal way and
+// costs nothing, but it cannot cross file systems: with files/ mounted from
+// another disk it fails, and every upload with it. Then the bytes are copied.
+func moveFile(from, to string) error {
+	if err := os.Rename(from, to); err == nil {
+		return nil
+	}
+	src, err := os.Open(from)
+	if err != nil {
+		return err
+	}
+	defer src.Close()
+	dst, err := os.OpenFile(to, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
+	if err != nil {
+		return err
+	}
+	if _, err := io.Copy(dst, src); err != nil {
+		dst.Close()
+		os.Remove(to)
+		return err
+	}
+	if err := dst.Close(); err != nil {
+		os.Remove(to)
+		return err
+	}
+	return nil
 }
 
 // receiveRawUpload stores a raw request body (curl -T) and answers with the
@@ -163,7 +231,7 @@ func (s *Server) tooLargeMessage() string {
 func (s *Server) receiveRawUpload(w http.ResponseWriter, r *http.Request, req uploadRequest) (storedUpload, bool) {
 	limit := s.maxUploadBytes()
 	if r.ContentLength > limit {
-		httpError(w, http.StatusRequestEntityTooLarge, s.tooLargeMessage())
+		s.writeTooLarge(w)
 		return storedUpload{}, false
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, limit+1)
@@ -191,7 +259,7 @@ func (s *Server) handleUpload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if r.ContentLength > limit+multipartSlack {
-		httpError(w, http.StatusRequestEntityTooLarge, s.tooLargeMessage())
+		s.writeTooLarge(w)
 		return
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, limit+multipartSlack)
@@ -207,7 +275,14 @@ func (s *Server) handleUpload(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if err != nil {
-			s.writeUploadError(w, err)
+			// The envelope is the sender's: a broken one is a 400, never a 500
+			// with the parser's words in it. Past the limit is still a 413.
+			var tooLarge *http.MaxBytesError
+			if errors.As(err, &tooLarge) {
+				s.writeTooLarge(w)
+			} else {
+				httpErrorCode(w, http.StatusBadRequest, "upload_malformed", "upload malformed")
+			}
 			return
 		}
 		if part.FormName() != "file" {
@@ -262,19 +337,26 @@ func newUploadTicketStore() *uploadTicketStore {
 	return &uploadTicketStore{tickets: map[string]uploadTicket{}}
 }
 
-// issue stores a ticket and returns its token.
-func (st *uploadTicketStore) issue(t uploadTicket) string {
+// issue stores a ticket and returns its token, or refuses when the account
+// already holds maxOpenTickets unused ones.
+func (st *uploadTicketStore) issue(t uploadTicket) (string, error) {
 	st.mu.Lock()
 	defer st.mu.Unlock()
 	now := time.Now()
+	open := 0
 	for tok, old := range st.tickets {
 		if now.After(old.Expires) {
 			delete(st.tickets, tok)
+		} else if old.User.ID == t.User.ID {
+			open++
 		}
+	}
+	if open >= maxOpenTickets {
+		return "", errTooManyTickets
 	}
 	tok := randomToken(24)
 	st.tickets[tok] = t
-	return tok
+	return tok, nil
 }
 
 // take removes a ticket and returns it while it is still valid.
@@ -288,13 +370,24 @@ func (st *uploadTicketStore) take(tok string) (uploadTicket, bool) {
 
 // mcpUploadTicket answers upload_file without data: a one-time address the
 // agent sends the file to.
-func (s *Server) mcpUploadTicket(u *user, fileName, pageID, publicBase string) string {
-	tok := s.uploadTickets.issue(uploadTicket{
+//
+// Only for a key or a signed-in connection. The address is checked against
+// that key when the file arrives (credentialAlive), and a browser session has
+// none to check; it has the editor, which takes files directly.
+func (s *Server) mcpUploadTicket(u *user, fileName, pageID, publicBase string) (string, error) {
+	if u.TokenKind == "" || u.TokenID == "" {
+		return "", fmt.Errorf("upload addresses are for agents with a key or a signed-in connection; in the browser, drop the file onto the page")
+	}
+	tok, err := s.uploadTickets.issue(uploadTicket{
 		User:     *u,
 		FileName: fileName,
 		PageID:   pageID,
 		Expires:  time.Now().Add(uploadTicketTTL),
 	})
+	if err != nil {
+		return "", fmt.Errorf("%d upload addresses are already open and unused; use them, or wait until they expire (%d minutes)",
+			maxOpenTickets, int(uploadTicketTTL/time.Minute))
+	}
 	url := publicBase + "/api/upload/" + tok
 	target := "stored without a page"
 	if pageID != "" {
@@ -304,7 +397,22 @@ func (s *Server) mcpUploadTicket(u *user, fileName, pageID, publicBase string) s
 		"Send the file's bytes as the request body, no other headers needed:\n"+
 		"curl -sS --fail-with-body -T '<path to %s>' '%s'\n\n"+
 		"The answer is JSON with the stored file's url; the file is %s. Limit: %d MB.",
-		fileName, int(uploadTicketTTL/time.Minute), url, fileName, url, target, s.maxUploadBytes()>>20)
+		fileName, int(uploadTicketTTL/time.Minute), url, fileName, url, target, s.maxUploadBytes()>>20), nil
+}
+
+// credentialAlive reports whether the key a ticket was issued to still exists.
+// A key deleted, a connection signed out, a password changed: each ends the
+// key, and with it every address it was given. Checked on arrival, because the
+// address outlives the call that made it by up to a quarter of an hour.
+func (s *Server) credentialAlive(u *user) bool {
+	var n int
+	switch u.TokenKind {
+	case tokenKindAPI:
+		s.db.QueryRow(`SELECT COUNT(*) FROM api_tokens WHERE id = ? AND user_id = ?`, u.TokenID, u.ID).Scan(&n)
+	case tokenKindOAuth:
+		s.db.QueryRow(`SELECT COUNT(*) FROM oauth_grants WHERE id = ? AND user_id = ?`, u.TokenID, u.ID).Scan(&n)
+	}
+	return n > 0
 }
 
 // handlePutTicketUpload receives the body for a ticket. The ticket is spent on
@@ -325,6 +433,10 @@ func (s *Server) handlePutTicketUpload(w http.ResponseWriter, r *http.Request) {
 		httpError(w, 403, "this account has been deactivated")
 		return
 	}
+	if !s.credentialAlive(&t.User) {
+		httpError(w, 403, "the key this address was issued to no longer exists")
+		return
+	}
 	if t.PageID != "" && (!s.canWrite(t.User.ID, t.PageID) || !s.credentialMayEnter(&t.User, s.pageWorkspace(t.PageID))) {
 		httpError(w, 404, "page not found")
 		return
@@ -333,9 +445,9 @@ func (s *Server) handlePutTicketUpload(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	ws := s.pageWorkspace(t.PageID)
-	if ws == "" {
-		ws = s.defaultWorkspaceFor(&t.User)
-	}
-	s.audit("agent", t.User.ID, t.User.Name+" (MCP)", "upload_file", t.PageID, ws, out.summary(t.FileName))
+	// No workspace without a page, as the inline path does (mcpAuditWorkspace):
+	// the entry carries the file's address, and filed under the account's
+	// default workspace it handed every member of it a file that belongs to
+	// nobody's page.
+	s.audit("agent", t.User.ID, t.User.Name+" (MCP)", "upload_file", t.PageID, s.pageWorkspace(t.PageID), out.summary(t.FileName))
 }

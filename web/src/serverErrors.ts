@@ -34,6 +34,18 @@ export function serverMessage(code: string, fallback: string, data?: ErrorData):
     case 'account_disabled':
       return t('This account has been deactivated. Talk to an admin.');
 
+    // ---- uploads (server/uploads.go) ----
+    case 'upload_too_large':
+      return typeof data?.limit === 'number'
+        ? t('The file is too large: this instance takes up to {mb} MB.', { mb: data.limit as number })
+        : t('The file is too large for this instance.');
+    case 'upload_empty':
+      return t('The file is empty.');
+    case 'upload_malformed':
+      return t('The upload was cut off. Please try again.');
+    case 'upload_failed':
+      return t('The file could not be stored. The server log says why.');
+
     // ---- workspaces from Microsoft groups (server/groupsync.go) ----
     case 'oauth_no_group':
       return t('Your Microsoft account is in none of the groups that have access here. Ask your administrator.');

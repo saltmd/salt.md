@@ -134,9 +134,10 @@ nothing hands it back. Reading it means the browser, or `GET
 | Limit | Value |
 | --- | --- |
 | Calls per account | 240 a minute, burst 60 |
-| Request body | the upload limit plus a third for base64, plus 1 MB |
+| Request body | about 25 MB: room for the largest inline file, base64 included |
 | One upload | the instance's `max_upload_mb` (100 MB by default) |
-| An upload address from `upload_file` | one upload, within 15 minutes |
+| A file sent inline as `data_base64` | 16 MB, or `max_upload_mb` if that is lower |
+| An upload address from `upload_file` | one upload, within 15 minutes, at most 20 unused per account |
 | Rows per `create_rows` call | 200 |
 | Rows per `query_rows` call | 500 |
 | Revisions per `revisions` call | 100 |
@@ -156,7 +157,8 @@ Every writing tool declares an optional `idempotency_key`. A retried call
 carrying the same key returns the first call's result instead of doing the work
 twice; the key is scoped per credential (the account, the kind of credential and
 the workspaces it was given) and per tool, so one credential's answer never
-comes back to another. For `note`, which nobody can edit or remove, it is the
+comes back to another. `upload_file` without `data_base64` ignores the key: an
+upload address is spent by its first use, so a retry gets a fresh one. For `note`, which nobody can edit or remove, it is the
 only protection against a duplicate.
 
 ### Two arguments no schema mentions
@@ -608,8 +610,10 @@ Run it from a shell. The `PUT` answers with JSON,
 `{"name":…,"url":"/files/…","size":…,"page_id":…}`, and everything below
 (blocks, PDF text, the file index) happens then, exactly as for inline data.
 The address acts for the credential that asked for it: the page is checked
-again when the file arrives, and the activity log records the upload then, not
-the address. A used, expired or unknown address is answered `404` *"upload
+again when the file arrives, the key must still exist then (a deleted token or
+a signed-out connection takes its addresses with it), and the activity log
+records the upload then, not the address. Addresses are only for keys and
+signed-in connections; at most 20 unused ones per account. A used, expired or unknown address is answered `404` *"upload
 address unknown, used or expired: call upload_file again for a new one"*; a
 file over the limit `413` *"file too large: max N MB"*.
 
@@ -627,7 +631,9 @@ answer. Pass the page you mean it to live on unless you have a reason not to.
 
 With `data_base64` the size is judged from the encoded length before anything
 is decoded, so an oversized upload is refused without a second copy being made
-of it. Returns `Uploaded <name> → /files/<stored-name>`.
+of it. Inline files take 16 MB at most (or `max_upload_mb` if lower), because
+this path holds the file in memory; the answer to a larger one says to leave
+`data_base64` out and use the address. Returns `Uploaded <name> → /files/<stored-name>`.
 
 Errors: `file_name is required`; `file is N MB. The limit is M MB; raise
 max_upload_mb in the settings`; `data_base64 is not valid base64`. A script

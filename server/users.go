@@ -51,6 +51,11 @@ type user struct {
 	// unrestricted (all the user's workspaces); non-nil is the allow-list.
 	// Cookie/session auth is always nil (unrestricted). Not serialized.
 	TokenWorkspaces []string `json:"-"`
+	// TokenID names the key itself: the api_tokens row, or the oauth_grants
+	// row of a signed-in connection. Something handed out on the strength of a
+	// key (an upload address) checks it still exists when it is used. Not
+	// serialized.
+	TokenID string `json:"-"`
 }
 
 type ctxKey int
@@ -198,6 +203,7 @@ func (s *Server) currentUser(r *http.Request) *user {
 				}
 				u.TokenScope = scope
 				u.TokenKind = tokenKindAPI
+				u.TokenID = id
 				if strings.TrimSpace(wsScope) != "" {
 					for _, w := range strings.Split(wsScope, ",") {
 						if w = strings.TrimSpace(w); w != "" {

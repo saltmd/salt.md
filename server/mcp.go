@@ -636,7 +636,10 @@ func (s *Server) handleMCP(w http.ResponseWriter, r *http.Request) {
 	// buffering, before it was ever in a position to say "too big". The size
 	// is in Content-Length before the first byte of the body is read, so the
 	// answer costs one comparison and zero copies.
-	maxBody := s.maxUploadBytes()/3*4 + 1<<20
+	// The largest legitimate request is an inline file at its own fixed cap
+	// (maxInlineUploadBytes), base64-inflated by a third, plus the JSON around
+	// it. Larger files go to an upload address and never pass through here.
+	maxBody := int64(maxInlineUploadBytes/3*4 + 4<<20)
 	if r.ContentLength > maxBody {
 		rpcError(w, nil, -32600, fmt.Sprintf(
 			"request is %d MB. The limit is %d MB; for a file this size call upload_file without data_base64 and send the file to the upload address it returns",
@@ -886,7 +889,11 @@ func (s *Server) mcpCall(u *user, name string, rawArgs json.RawMessage, publicBa
 		return "", fmt.Errorf("this API token is read-only; %q requires a write token", name)
 	}
 	idemKey := ""
-	if mutating && args.IdempotencyKey != "" {
+	// An upload address is not repeated for a repeated key: it is spent on its
+	// first use, and the cached answer would hand a retry the spent one for a
+	// day. Asking for an address changes nothing, so it needs no key.
+	addressOnly := name == "upload_file" && args.DataBase64 == ""
+	if mutating && args.IdempotencyKey != "" && !addressOnly {
 		// Per CREDENTIAL, not per account: a cached reply comes back before any
 		// gate below runs, so a key two credentials of one person happened to
 		// share handed the narrower one the wider one's answer (a public link to
@@ -1199,13 +1206,18 @@ func (s *Server) mcpCall(u *user, name string, rawArgs json.RawMessage, publicBa
 				return "", fmt.Errorf("file_name is required")
 			}
 			if args.DataBase64 == "" {
-				return s.mcpUploadTicket(u, args.FileName, args.PageID, publicBase), nil
+				return s.mcpUploadTicket(u, args.FileName, args.PageID, publicBase)
 			}
 			// Judge the size from the ENCODED length, before decoding, so an
 			// oversized upload never gets a second full-size copy.
-			if size := int64(len(args.DataBase64)) / 4 * 3; size > s.maxUploadBytes() {
-				return "", fmt.Errorf("file is %d MB. The limit is %d MB; raise max_upload_mb in the settings",
-					size>>20, s.maxUploadBytes()>>20)
+			inline := int64(maxInlineUploadBytes)
+			if s.maxUploadBytes() < inline {
+				inline = s.maxUploadBytes()
+			}
+			if size := int64(len(args.DataBase64)) / 4 * 3; size > inline {
+				return "", fmt.Errorf("file is %d MB, and a file sent inline as data_base64 may be %d MB. "+
+					"Leave data_base64 out to get an upload address, which takes files up to %d MB",
+					size>>20, inline>>20, s.maxUploadBytes()>>20)
 			}
 			data, err := base64.StdEncoding.DecodeString(args.DataBase64)
 			if err != nil {

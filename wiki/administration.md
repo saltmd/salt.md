@@ -89,11 +89,12 @@ and the field can stay empty. See [Reaching it from outside](domain.md).
 
 **The upload cap** is enforced per file, in the browser upload, over the API
 and over MCP alike, and defaults to 100 MB. The server's refusal reads *"file
-too large: max 100 MB"*. An agent sending a file inline is told *"file is
-184 MB. The limit is 100 MB; raise max_upload_mb in the settings"*, worth
-knowing if somebody quotes a message at you. Uploads stream to disk, so raising
-the cap costs no memory; a proxy in front, or Cloudflare at 100 MB, may still
-refuse first. See [Files](files.md#size-limits).
+too large: max 100 MB"*. A file an agent sends inline, as base64 inside the
+tool call, is the one exception: that path holds the file in memory, so it takes
+16 MB at most whatever the cap, and a larger one is sent to an upload address
+instead. Every other way streams to disk, so raising the cap costs no memory; a
+proxy in front, or Cloudflare at 100 MB, may still refuse first. See
+[Files](files.md#size-limits).
 
 **The trash setting** is swept by a background pass every 30 minutes: pages
 trashed longer ago than the limit are deleted for good. `0` disables the sweep
