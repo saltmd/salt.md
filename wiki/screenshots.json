@@ -601,7 +601,7 @@
         }
       ],
       "takenAt": {
-        "server/users.go": "e080e7e59e05",
+        "server/users.go": "69afb1c2f646",
         "web/src/components/UserMenu.tsx": "eb8cd8c2dbe2",
         "web/src/theme.css": "6a5de72d7e2c"
       },
@@ -668,7 +668,7 @@
       ],
       "takenAt": {
         "web/src/components/AgentConnect.tsx": "dd2865c640de",
-        "server/mcp.go": "6205e90d7f47",
+        "server/mcp.go": "ca7119f2187c",
         "web/src/theme.css": "6a5de72d7e2c"
       },
       "element": ".dialog"
@@ -699,7 +699,7 @@
         }
       ],
       "takenAt": {
-        "server/users.go": "e080e7e59e05",
+        "server/users.go": "69afb1c2f646",
         "web/src/theme.css": "6a5de72d7e2c"
       },
       "element": ".dialog"
@@ -739,6 +739,7 @@
       ],
       "takenAt": {
         "web/src/components/AdminSettings.tsx": "cf754e2864f7",
+        "server/uploads.go": "de2a2e0a275a",
         "server/instance.go": "c35df9908986",
         "web/src/theme.css": "6a5de72d7e2c"
       },
@@ -862,8 +863,8 @@
       ],
       "takenAt": {
         "web/src/components/AdminSettings.tsx": "cf754e2864f7",
-        "server/mail_oauth.go": "ab928e614b91",
-        "server/admin.go": "a0b2920a28b9",
+        "server/mail_oauth.go": "c0c8f5845c0c",
+        "server/admin.go": "9944e4a05e91",
         "web/src/theme.css": "6a5de72d7e2c"
       },
       "element": ".dialog"
@@ -1051,7 +1052,7 @@
       ],
       "takenAt": {
         "web/src/components/AdminSettings.tsx": "cf754e2864f7",
-        "server/admin.go": "a0b2920a28b9",
+        "server/admin.go": "9944e4a05e91",
         "server/lifecycle_account.go": "bb4c997808a6",
         "web/src/theme.css": "6a5de72d7e2c"
       },
