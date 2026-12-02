@@ -451,6 +451,14 @@ func (s *Server) publicShareBase(r *http.Request) string {
 // an error if SMTP isn't configured or delivery fails; callers surface the
 // invite link regardless so email is a convenience, not a hard dependency.
 func (s *Server) sendMail(to, subject, body string) error {
+	// Headers may not contain line breaks: a subject holding "\r\nBcc: ..."
+	// would otherwise smuggle in an extra recipient or, with a blank line,
+	// replace the whole body. Affects every subject that carries user input (a
+	// workspace name, say). Cleaned here, before the providers: the Gmail path
+	// writes its own raw message too, and it used to get the values before this
+	// cleaning, which only the SMTP path below had.
+	subject = headerSafe(subject)
+	to = headerSafe(to)
 	// A connected Google or Microsoft account takes precedence over SMTP.
 	if provider, _ := s.mailProviderConfigured(); provider == "google" {
 		return s.sendViaGoogle(to, subject, body)
@@ -469,12 +477,7 @@ func (s *Server) sendMail(to, subject, body string) error {
 		from = "salt@" + host
 	}
 	addr := host + ":" + port
-	// Headers may not contain line breaks: a subject holding "\r\nBcc: ..."
-	// would otherwise smuggle in an extra recipient or — with a blank line —
-	// replace the whole body. Affects every subject that carries user input (a
-	// workspace name, say).
-	subject = headerSafe(subject)
-	to = headerSafe(to)
+	// subject and to were cleaned on the way in; the sender is a setting.
 	from = headerSafe(from)
 	msg := "From: " + from + "\r\nTo: " + to + "\r\nSubject: " + subject +
 		"\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\n\r\n" + body
@@ -746,7 +749,7 @@ func (s *Server) handleSelfSignup(w http.ResponseWriter, r *http.Request) {
 	email := strings.ToLower(strings.TrimSpace(body.Email))
 	switch s.setting("signup_mode", "invite") {
 	case "open":
-		// erlaubt
+		// allowed
 	case "domain":
 		if !s.domainAllowsSelfSignup(email) {
 			// Without naming the domain: the error text would otherwise be the same

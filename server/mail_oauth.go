@@ -292,6 +292,7 @@ func (s *Server) sendViaGoogle(to, subject, body string) error {
 	if from == "" {
 		from = s.setting("mail_oauth_address", "me")
 	}
+	from = headerSafe(from)
 	raw := "From: " + from + "\r\nTo: " + to + "\r\nSubject: " + rfc2047(subject) +
 		"\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\n\r\n" + body
 	payload, _ := json.Marshal(map[string]string{"raw": base64.RawURLEncoding.EncodeToString([]byte(raw))})
