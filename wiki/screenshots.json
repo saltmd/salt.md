@@ -79,9 +79,9 @@
         }
       ],
       "takenAt": {
-        "web/src/components/Sidebar.tsx": "d2dba3370c99",
-        "web/src/components/Editor.tsx": "12d0e15283d0",
-        "web/src/App.tsx": "5f18773ed53b",
+        "web/src/components/Sidebar.tsx": "6081378a8fa9",
+        "web/src/components/Editor.tsx": "0095d094c9a9",
+        "web/src/App.tsx": "dc80cafedd7c",
         "web/src/theme.css": "6a5de72d7e2c"
       }
     },
@@ -106,7 +106,7 @@
         }
       ],
       "takenAt": {
-        "web/src/components/Sidebar.tsx": "d2dba3370c99",
+        "web/src/components/Sidebar.tsx": "6081378a8fa9",
         "web/src/treeMode.ts": "413de5b84cd9",
         "web/src/theme.css": "6a5de72d7e2c"
       },
@@ -141,7 +141,7 @@
         }
       ],
       "takenAt": {
-        "web/src/components/Editor.tsx": "12d0e15283d0",
+        "web/src/components/Editor.tsx": "0095d094c9a9",
         "web/src/theme.css": "6a5de72d7e2c"
       }
     },
@@ -204,8 +204,8 @@
       ],
       "takenAt": {
         "web/src/blocks.tsx": "24e5bb4899aa",
-        "web/src/components/Editor.tsx": "12d0e15283d0",
-        "web/src/styles.css": "d369eab3a1d7",
+        "web/src/components/Editor.tsx": "0095d094c9a9",
+        "web/src/styles.css": "bebdb0365ccc",
         "web/src/theme.css": "6a5de72d7e2c"
       }
     },
@@ -235,7 +235,7 @@
         }
       ],
       "takenAt": {
-        "web/src/components/CommentsPanel.tsx": "1d138c776ef5",
+        "web/src/components/CommentsPanel.tsx": "6766e686b8ca",
         "web/src/theme.css": "6a5de72d7e2c"
       }
     },
@@ -279,9 +279,9 @@
         }
       ],
       "takenAt": {
-        "web/src/components/Editor.tsx": "12d0e15283d0",
-        "web/src/components/CommentsPanel.tsx": "1d138c776ef5",
-        "web/src/components/InlineComments.tsx": "c5e988f8e659",
+        "web/src/components/Editor.tsx": "0095d094c9a9",
+        "web/src/components/CommentsPanel.tsx": "6766e686b8ca",
+        "web/src/components/InlineComments.tsx": "baac4234c8b5",
         "web/src/theme.css": "6a5de72d7e2c"
       }
     },
@@ -379,7 +379,7 @@
         }
       ],
       "takenAt": {
-        "web/src/components/CollectionView.tsx": "8e445c60c284",
+        "web/src/components/CollectionView.tsx": "152e2e29aee4",
         "web/src/theme.css": "6a5de72d7e2c"
       }
     },
@@ -413,7 +413,7 @@
         }
       ],
       "takenAt": {
-        "web/src/components/CollectionView.tsx": "8e445c60c284",
+        "web/src/components/CollectionView.tsx": "152e2e29aee4",
         "web/src/cardLayout.ts": "eb7f92584275",
         "web/src/theme.css": "6a5de72d7e2c"
       }
@@ -447,7 +447,7 @@
         }
       ],
       "takenAt": {
-        "web/src/components/CollectionView.tsx": "8e445c60c284",
+        "web/src/components/CollectionView.tsx": "152e2e29aee4",
         "web/src/theme.css": "6a5de72d7e2c"
       }
     },
@@ -539,7 +539,7 @@
       ],
       "takenAt": {
         "server/public.go": "62d933047cbe",
-        "web/src/components/Editor.tsx": "12d0e15283d0",
+        "web/src/components/Editor.tsx": "0095d094c9a9",
         "web/src/theme.css": "6a5de72d7e2c"
       }
     },
@@ -569,7 +569,7 @@
         }
       ],
       "takenAt": {
-        "web/src/components/UserMenu.tsx": "eb8cd8c2dbe2",
+        "web/src/components/UserMenu.tsx": "83ca103283db",
         "web/src/theme.css": "6a5de72d7e2c"
       },
       "element": ".dialog"
@@ -602,7 +602,7 @@
       ],
       "takenAt": {
         "server/users.go": "69afb1c2f646",
-        "web/src/components/UserMenu.tsx": "eb8cd8c2dbe2",
+        "web/src/components/UserMenu.tsx": "83ca103283db",
         "web/src/theme.css": "6a5de72d7e2c"
       },
       "element": ".dialog"
@@ -668,7 +668,7 @@
       ],
       "takenAt": {
         "web/src/components/AgentConnect.tsx": "dd2865c640de",
-        "server/mcp.go": "ca7119f2187c",
+        "server/mcp.go": "f8df661aca8c",
         "web/src/theme.css": "6a5de72d7e2c"
       },
       "element": ".dialog"
@@ -980,7 +980,7 @@
       "element": ".dialog",
       "takenAt": {
         "web/src/components/AdminSettings.tsx": "cf754e2864f7",
-        "server/export_html.go": "c6d050d8e19d",
+        "server/export_html.go": "d036248c8d29",
         "web/src/theme.css": "6a5de72d7e2c"
       }
     },
@@ -1084,7 +1084,7 @@
         }
       ],
       "takenAt": {
-        "server/audit.go": "a19307a3685a",
+        "server/audit.go": "6d7f1b05e8d5",
         "web/src/theme.css": "6a5de72d7e2c"
       },
       "element": ".dialog"
