@@ -191,10 +191,16 @@ func TestCollectionMovePrivacy(t *testing.T) {
 	if _, err := s.db.Exec(`INSERT INTO workspace_members(workspace_id,user_id,role) VALUES(?,?,'member')`, ws, other); err != nil {
 		t.Fatal(err)
 	}
+	admin, _ := signedIn(t, s, "admin@example.com")
+	if _, err := s.db.Exec(`INSERT INTO workspace_members(workspace_id,user_id,role) VALUES(?,?,'admin')`, ws, admin); err != nil {
+		t.Fatal(err)
+	}
 	member := s.events.subscribeAs(&user{ID: other})
 	defer s.events.unsubscribe(member)
 	owner := s.events.subscribeAs(&user{ID: uid})
 	defer s.events.unsubscribe(owner)
+	byAdmin := s.events.subscribeAs(&user{ID: admin})
+	defer s.events.unsubscribe(byAdmin)
 	got := func(ch chan string) bool {
 		seen := false
 		for {
@@ -208,9 +214,13 @@ func TestCollectionMovePrivacy(t *testing.T) {
 	}
 	got(member)
 	got(owner)
+	got(byAdmin)
 	s.rowsChanged(secret)
 	if got(member) || !got(owner) {
 		t.Fatal("a private collection's row event reached a member who cannot read it")
+	}
+	if !got(byAdmin) {
+		t.Fatal("a workspace admin, who may read the private collection, did not hear of it")
 	}
 }
 
@@ -306,5 +316,40 @@ func TestMoveCheckRefusesWhatTheMoveRefuses(t *testing.T) {
 	}
 	if code := check(inside); code != 400 {
 		t.Fatalf("a destination inside the card: %d, want 400 like the move", code)
+	}
+}
+
+// A card moved through a key is an agent's move in the activity log, as an
+// upload through one is. Moved in the browser it stays a person's.
+func TestCollectionMoveThroughAKeyIsAnAgents(t *testing.T) {
+	f := newScopeFixture(t)
+	s := f.s
+	inbox := s.makeCollection(t, f.team, f.owner, "Inbox", `[]`)
+	archive := s.makeCollection(t, f.team, f.owner, "Archive", `[]`)
+	card := s.makeRow(t, f.team, f.owner, inbox, "Card", `{}`)
+	logged := func() (actor, detail string) {
+		t.Helper()
+		if err := s.db.QueryRow(`SELECT actor_type, detail FROM audit_log WHERE action='move_to_collection' AND page_id=? ORDER BY id DESC LIMIT 1`, card).Scan(&actor, &detail); err != nil {
+			t.Fatal(err)
+		}
+		return
+	}
+	rec := f.bearer(f.teamTok, "POST", "/api/collections/"+inbox+"/rows/move", `{"rowId":"`+card+`","collectionId":"`+archive+`"}`)
+	if rec.Code != 200 {
+		t.Fatalf("move through a key: %d %s", rec.Code, rec.Body.String())
+	}
+	if actor, detail := logged(); actor != "agent" || detail != "Inbox → Archive" {
+		t.Fatalf("a move through a key logged as %q %q", actor, detail)
+	}
+	req := httptest.NewRequest("POST", "/api/collections/"+archive+"/rows/move", strings.NewReader(`{"rowId":"`+card+`","collectionId":"`+inbox+`"}`))
+	req.Header.Set("Cookie", f.cookie)
+	req.Header.Set("Content-Type", "application/json")
+	rec = httptest.NewRecorder()
+	s.ServeHTTP(rec, req)
+	if rec.Code != 200 {
+		t.Fatalf("move in the browser: %d %s", rec.Code, rec.Body.String())
+	}
+	if actor, detail := logged(); actor != "human" || detail != "Archive → Inbox" {
+		t.Fatalf("a move in the browser logged as %q %q", actor, detail)
 	}
 }

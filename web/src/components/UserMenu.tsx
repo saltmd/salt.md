@@ -392,6 +392,15 @@ export function ActivityModal({ onClose, pageId, pageTitle }: { onClose: () => v
     }
   };
 
+  // A card's move names both collections. The server fills in two words of
+  // its own, in English: for a collection the log's readers may not see, and
+  // for one without a title. Said here in the reader's language.
+  const collections = (detail: string) =>
+    detail
+      .split(' → ')
+      .map((name) => (name === 'a private collection' ? t('a private collection') : name === 'Untitled' ? t('Untitled') : name))
+      .join(' → ');
+
   // The account and workspace events are the reason this log exists — without
   // wording they sat between the page edits as a raw "disable_user".
   const label: Record<string, string> = {
@@ -477,11 +486,13 @@ export function ActivityModal({ onClose, pageId, pageTitle }: { onClose: () => v
                     >
                       {e.pageTitle}
                     </a>
+                    {e.action === 'move_to_collection' && e.detail ? ` (${collections(e.detail)})` : ''}
                   </>
                 ) : (
                   // The group sync writes data, not sentences, so the reader's
                   // language can say it (groupSyncText.ts).
                   (() => {
+                    if (e.action === 'move_to_collection' && e.detail) return ` “${collections(e.detail)}”`;
                     const said = describeGroupAudit(e.action, e.detail ?? '');
                     if (said) return ` “${said}”`;
                     return e.detail ? ` “${e.detail.slice(0, 60)}”` : '';

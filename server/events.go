@@ -114,20 +114,18 @@ func (s *Server) rowsChanged(collectionID string) {
 	if err != nil {
 		return
 	}
-	allowed := s.inWorkspace(ws)
-	// A private collection's id reaches only those who may read it. The
-	// question is asked once here; per reader only then the full check.
-	var private int
-	s.db.QueryRow(`
-		WITH RECURSIVE anc(id, parent_id, visibility) AS (
-			SELECT id, parent_id, visibility FROM pages WHERE id = ?
-			UNION
-			SELECT p.id, p.parent_id, p.visibility FROM pages p JOIN anc ON p.id = anc.parent_id
-		) SELECT COUNT(*) FROM anc WHERE visibility = 'private'`, collectionID).Scan(&private)
-	if private > 0 {
-		allowed = func(u *user) bool { return s.canRead(u.ID, collectionID) && s.credentialMayEnter(u, ws) }
+	// A private collection's id reaches only those who may read it. Its
+	// private ancestors are read once, here, as for comments: `allowed` runs
+	// under the hub's lock once per open stream, and canRead there walked the
+	// page's ancestors again for every reader while every other event waited.
+	owners, err := s.privateAncestorOwners(collectionID)
+	if err != nil {
+		return
 	}
-	s.events.broadcastTo(string(b), allowed)
+	inWorkspace := s.inWorkspace(ws)
+	s.events.broadcastTo(string(b), func(u *user) bool {
+		return inWorkspace(u) && s.readsUnderPrivate(u.ID, ws, owners)
+	})
 }
 
 // inWorkspace is who an event addressed at a workspace may reach: its members,

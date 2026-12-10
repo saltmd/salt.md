@@ -216,13 +216,20 @@ func (s *Server) commentsChanged(pageID string) {
 		if !s.credentialMayEnter(u, ws) || (!s.isMember(u.ID, ws) && !s.hasBreakGlass(u.ID, ws)) {
 			return false
 		}
-		for _, owner := range owners {
-			if owner != u.ID {
-				return s.isWorkspaceAdmin(u.ID, ws)
-			}
-		}
-		return true
+		return s.readsUnderPrivate(u.ID, ws, owners)
 	})
+}
+
+// readsUnderPrivate is canRead's private rule for someone already let into the
+// workspace, given the owners privateAncestorOwners read once for all readers:
+// a private page is its owner's, and a workspace admin's.
+func (s *Server) readsUnderPrivate(userID, ws string, owners []string) bool {
+	for _, owner := range owners {
+		if owner != userID {
+			return s.isWorkspaceAdmin(userID, ws)
+		}
+	}
+	return true
 }
 
 // privateAncestorOwners lists the owners of the private pages on the way from

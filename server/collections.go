@@ -837,8 +837,13 @@ func (s *Server) handleMoveCollectionRow(w http.ResponseWriter, r *http.Request)
 		failed(err)
 		return
 	}
+	// Through a key it is an agent's move, as an upload through one is.
 	u := requestUser(r)
-	if _, err := insertAudit(tx, "human", u.ID, u.Name, "move_to_collection", move.RowID, workspaceID, fromName+" → "+toName, ""); err != nil {
+	actorType := "human"
+	if u.TokenKind != "" {
+		actorType = "agent"
+	}
+	if _, err := insertAudit(tx, actorType, u.ID, u.Name, "move_to_collection", move.RowID, workspaceID, fromName+" → "+toName, ""); err != nil {
 		failed(err)
 		return
 	}
