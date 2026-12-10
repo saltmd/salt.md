@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"log"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -371,6 +372,34 @@ func (s *Server) handleOAuthCallback(w http.ResponseWriter, r *http.Request) {
 	// renamed in the directory, it would otherwise arrive as a stranger and,
 	// with the group sync on, be given a second account.
 	uid, disabled, disabledBy, byOID := s.oauthAccount(email, tid, oid)
+	if pname == "microsoft" && !byOID {
+		// Everything below stands on the address, so it has to be the account's
+		// own. When Microsoft says it is not (the organisation set it in a
+		// domain it does not own), it names nobody here: no account to sign in
+		// to, none to create. An account this very directory account signed in
+		// to before was found by its ID above and is not asked.
+		if !verified {
+			loginErrorRedirect(w, r, "oauth_ms_email_unverified", "Microsoft does not confirm this address for your account, so it cannot sign you in here.")
+			return
+		}
+		// With no tenant set, any organisation signs in here, and an
+		// organisation can give an account of its own any address at all, a
+		// colleague's at another company or the owner's of this instance. An
+		// account that has signed in from one directory is therefore not handed
+		// to a sign-in from another one on the strength of the address. Its own
+		// directory still decides who holds it (linkMicrosoftAccount). Once the
+		// owner names a directory, that one decides, which is also the way
+		// through when an organisation moves to a new directory.
+		if uid != "" && s.setting(settingMSTenant, "") == "" {
+			var linked string
+			s.db.QueryRow(`SELECT ms_tid FROM users WHERE id = ?`, uid).Scan(&linked)
+			if linked != "" && linked != tid {
+				log.Printf("sign-in refused: account %s is linked to Microsoft directory %s, the sign-in came from %q", uid, linked, tid)
+				loginErrorRedirect(w, r, "oauth_linked_elsewhere", "This account is linked to a Microsoft account of another organisation. Sign in with that one, or ask the owner of this instance.")
+				return
+			}
+		}
+	}
 	if uid != "" && disabled {
 		// A deactivated account does not fetch itself a fresh session over the
 		// SSO route, although the old one ended on deactivation. One exception:
@@ -468,6 +497,10 @@ func parseIDToken(jwt string) (email, name string, verified bool, tid, oid strin
 		// address it survives a rename, and it is what the directory's own
 		// member lists are written in (groupsync.go).
 		Oid string `json:"oid"`
+		// Microsoft's "email domain owner verified", sent when the app
+		// registration asks for it. False: the organisation gave its account an
+		// address in a domain it does not own.
+		Edov any `json:"xms_edov"`
 	}
 	if json.Unmarshal(payload, &claims) != nil {
 		return "", "", false, "", ""
@@ -476,14 +509,23 @@ func parseIDToken(jwt string) (email, name string, verified bool, tid, oid strin
 	if email == "" && strings.Contains(claims.PreferredUsername, "@") {
 		email = claims.PreferredUsername
 	}
-	verified = true
-	switch v := claims.EmailVerified.(type) {
-	case bool:
-		verified = v
-	case string:
-		verified = v != "false"
-	}
+	verified = !claimSaysNo(claims.EmailVerified) && !claimSaysNo(claims.Edov)
 	return email, claims.Name, verified, strings.ToLower(claims.Tid), strings.ToLower(claims.Oid)
+}
+
+// claimSaysNo reads a yes-or-no claim that is present and says no, in
+// whichever form a provider writes it: a bool from Google, a string or a
+// number from others. A claim that is missing says nothing.
+func claimSaysNo(v any) bool {
+	switch x := v.(type) {
+	case bool:
+		return !x
+	case string:
+		return x == "false" || x == "0"
+	case float64:
+		return x == 0
+	}
+	return false
 }
 
 func (s *Server) fetchUserinfo(uiURL, accessToken, fallbackName string) (email, name string) {

@@ -72,7 +72,7 @@ password on.
 | **Notes mode** | the note list as a third column (see [The interface](interface.md)) |
 | **Salt fonts** | the fonts shipped with the program, on or off |
 | **Manage users** | instance admins only |
-| **Instance settings** | instance admins only |
+| **Instance settings** | instance admins see it, only the owner changes it |
 | **Sign out** | ends this session |
 
 **Notes mode** and **Salt fonts** carry a dot that lights up when they are on.

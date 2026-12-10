@@ -124,7 +124,7 @@ Five environment variables decide the rest. Every one of them starts with
 | `SALT_MEMORY_MB` | how much memory to assume, when neither the container nor the machine reports the truth |
 | `SALT_RESTORE_FORCE=1` | permit `salt restore` to overwrite a data directory that already holds a database |
 
-An admin can also switch on automatic HTTPS from the settings dialog, which
+The owner can also switch on automatic HTTPS from the settings dialog, which
 takes over ports 80 and 443 and fetches its own certificate
 ([Domain and HTTPS](domain.md)).
 
@@ -395,7 +395,7 @@ Worth knowing on day one, at the bottom of the sidebar behind your own name:
 | **Language and time** | language, region, time zone, clock, first day of the week |
 | **Notes mode** and **Salt fonts** | a middle column for documents, and the bundled typefaces. Both per browser |
 | **Manage users** | admins only: create accounts, grant or revoke admin rights, deactivate |
-| **Instance settings** | admins only, in six tabs: *General*, *Access*, *Email*, *Domain & proxy*, *Webhooks*, *Maintenance* ([Administration](administration.md)) |
+| **Instance settings** | admins see it and the owner changes it, in the tabs *General*, *Access*, *Email*, *Domain & proxy*, *Webhooks*, *Documents*, *Maintenance*, and *Groups* for the owner ([Administration](administration.md)) |
 
 ## Where to go next
 

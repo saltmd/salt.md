@@ -6,7 +6,8 @@ your content. This page is for whoever runs the instance: it covers what gets
 sent, what those messages say, the two ways to configure sending, every field in
 the dialog, the test mail, and each error message you can meet.
 
-Configuration is instance-wide and only an **instance admin** sees it. An
+Configuration is instance-wide: every **instance admin** sees it, and only the
+**owner** changes it. An
 instance with no mail configured at all works completely; it just makes you
 copy links by hand.
 
@@ -16,7 +17,7 @@ copy links by hand.
 | --- | --- | --- | --- |
 | Invitation | `You have been invited to salt.md` | the address typed into the invite field | somebody is invited to a workspace |
 | Emergency access notice | `Emergency access to <workspace name>` | every admin of that workspace | the instance owner takes time-limited read access |
-| Test message | `salt.md test message` | the admin who pressed the button | you press **Send test mail** |
+| Test message | `salt.md test message` | the owner, who pressed the button | you press **Send test mail** |
 
 That is the email list. Replies notify the personal in-app Inbox; they do not
 send email. There are no mention alerts,
@@ -108,8 +109,8 @@ be ended before its two hours are up with **End it now**.
 
 ## Where the settings live
 
-1. Open the user menu and choose **Instance settings**. The entry only appears
-   for instance admins.
+1. Open the user menu and choose **Instance settings**. The entry appears for
+   instance admins; only the owner can change anything in it.
 2. Switch to the **Email** tab.
 3. Fill in one of the two sections below.
 4. Press **Save**. The dialog closes.

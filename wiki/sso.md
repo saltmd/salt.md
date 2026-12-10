@@ -9,8 +9,8 @@ produce.
 
 Two providers, and only two. There is no generic OpenID Connect field, no SAML,
 and no way to point salt.md at a different identity provider. Setting it up is
-an instance admin's job and takes two values per provider, plus an optional
-third for Microsoft.
+the instance owner's job (every admin sees the values) and takes two values per
+provider, plus an optional third for Microsoft.
 
 ## What it does, and what it does not
 
@@ -36,8 +36,9 @@ Everything else stays with salt.md.
 
 ## What you enter in salt.md
 
-Account menu (your avatar) → **Instance settings** → the **Access** tab. Admin
-only. The section is headed **Sign in with Google / Microsoft (OAuth)** and
+Account menu (your avatar) → **Instance settings** → the **Access** tab. Every
+admin sees it, only the owner changes it. The section is headed **Sign in with
+Google / Microsoft (OAuth)** and
 holds two cards:
 
 | Card | Field | What goes in it |
@@ -244,6 +245,27 @@ directory account it was, and a later sign-in by the same directory account
 finds the same account here even after its address was renamed in the
 directory.
 
+Two rules keep an address from becoming somebody else's way in. With **Tenant
+(optional)** empty, any organisation signs in, and an organisation can give one
+of its accounts any address at all, a colleague's at another company included.
+So an account that has signed in from one directory is not taken by a sign-in
+from another directory on the strength of the address: *This account is linked
+to a Microsoft account of another organisation. Sign in with that one, or ask
+the owner of this instance.* Its own directory still decides who holds the
+address, so a new account there with the same address takes it over, as when
+somebody leaves and the address is handed on. When an organisation moves to a
+new directory, the owner enters that directory under **Tenant (optional)**; from
+then on it decides, and the next sign-in from it takes the account over.
+
+And an address Microsoft says is not verified (`email_verified` or, when the app
+registration asks for it, `xms_edov` false in the token) names nobody here:
+*Microsoft does not confirm this address for your account, so it cannot sign you
+in here.* An account the same directory account signed in to before is known by
+its directory ID and is not affected. The first Microsoft sign-in to an account
+that never used one is matched by the address alone, so for an app registration
+that accepts any organisation, keep it from sending addresses an organisation
+has not verified (Microsoft's `removeUnverifiedEmailClaim`), or set a tenant.
+
 If there is no such account, the instance's registration policy decides
 (the same **Who may register?** setting that governs ordinary sign-up, on the
 same **Access** tab). The one exception is a Microsoft sign-in from a directory
@@ -388,6 +410,8 @@ out of the address bar, so a reload does not show it again.
 | *Your Microsoft account is in none of the groups that have access here. Ask your administrator.* | the [group sync](groups.md) is on, there is no account yet, and the person is in no mapped group |
 | *Your group memberships could not be checked, so no account was created. Please try again later.* | the group sync is on, there is no account yet, and the directory could not be asked |
 | *This Microsoft account belongs to a different organisation than the one this instance is set up for.* | a directory ID is set under **Tenant (optional)** and the token names another directory, or none. Microsoft's own page already turns such accounts away, so this is salt.md catching an answer that should not have come |
+| *This account is linked to a Microsoft account of another organisation. Sign in with that one, or ask the owner of this instance.* | **Tenant (optional)** is empty, the account signed in from one directory before, and this sign-in came from another one with the same address. See [Who gets an account](#who-gets-an-account) |
+| *Microsoft does not confirm this address for your account, so it cannot sign you in here.* | the token says the address is not verified, and this directory account has not signed in here before |
 | *This address cannot create an account here.* | no account, and either the registration policy refuses or the account could not be written. The reason is in the brackets: *…registration here is by invitation* and *…may not register here* are the policy, *the account could not be created* is a database problem for the server log |
 | *The session could not be created.* | the sign-in worked and writing the session did not: a database problem, one for the server log |
 

@@ -332,6 +332,11 @@ ingress:
             <div className="dialog-hint">{t('Loading…')}</div>
           ) : (
             <>
+              {!isOwner && (
+                <p className="dialog-hint settings-hint">
+                  {t('Only the owner of this instance can change these settings. You see them as they are.')}
+                </p>
+              )}
               <div className="settings-tabs">
                 {/* `tb`, not `t` — the tab object would shadow the translate
                     function and every label below it would break. */}
@@ -341,7 +346,15 @@ ingress:
                   </button>
                 ))}
               </div>
-              <div className="settings-grid settings-body">
+              {/* A fieldset rather than a div: an admin who is not the owner sees
+                  the settings and changes none of them (ownerOnly in server.go),
+                  and disabled switches every control inside off at once. The
+                  style takes back what a fieldset brings of its own. */}
+              <fieldset
+                className="settings-grid settings-body"
+                disabled={!isOwner}
+                style={{ border: 0, margin: 0, padding: '0 4px 0 0', minWidth: 0 }}
+              >
                 {tab === 'general' && (
                   <>
                     <label>{t('Instance name (sign-in page & title)')}</label>
@@ -563,22 +576,25 @@ ingress:
                             'Uses the OAuth apps from the Access tab: connect once and invitations go out through the chosen mailbox, no SMTP needed. Store and save the client ID and secret there first, then connect here. In the sign-in window you may pick any account at all, including a dedicated sending mailbox such as noreply@example.com; it does not have to be the account you sign in with.',
                           )}
                         </p>
-                        <div className="settings-row">
-                          <a
-                            className={'btn' + (oauthSet.google ? '' : ' btn-disabled')}
-                            href={oauthSet.google ? '/api/admin/mail-oauth/google/start' : undefined}
-                            onClick={(e) => { if (!oauthSet.google) { e.preventDefault(); toast(t('Set up Google OAuth on the Access tab first')); } }}
-                          >
-                            {t('Connect with Google')}
-                          </a>
-                          <a
-                            className={'btn' + (oauthSet.ms ? '' : ' btn-disabled')}
-                            href={oauthSet.ms ? '/api/admin/mail-oauth/microsoft/start' : undefined}
-                            onClick={(e) => { if (!oauthSet.ms) { e.preventDefault(); toast(t('Set up Microsoft OAuth on the Access tab first')); } }}
-                          >
-                            {t('Connect with Microsoft')}
-                          </a>
-                        </div>
+                        {/* Links, which a disabled fieldset leaves working. */}
+                        {isOwner && (
+                          <div className="settings-row">
+                            <a
+                              className={'btn' + (oauthSet.google ? '' : ' btn-disabled')}
+                              href={oauthSet.google ? '/api/admin/mail-oauth/google/start' : undefined}
+                              onClick={(e) => { if (!oauthSet.google) { e.preventDefault(); toast(t('Set up Google OAuth on the Access tab first')); } }}
+                            >
+                              {t('Connect with Google')}
+                            </a>
+                            <a
+                              className={'btn' + (oauthSet.ms ? '' : ' btn-disabled')}
+                              href={oauthSet.ms ? '/api/admin/mail-oauth/microsoft/start' : undefined}
+                              onClick={(e) => { if (!oauthSet.ms) { e.preventDefault(); toast(t('Set up Microsoft OAuth on the Access tab first')); } }}
+                            >
+                              {t('Connect with Microsoft')}
+                            </a>
+                          </div>
+                        )}
                         <p className="dialog-hint settings-hint" style={{ margin: 0 }}>
                           {t(
                             'Google: in the Cloud Console also enable the Gmail API (APIs & Services → Library) and move the OAuth app to “In production”, or the connection expires after 7 days.',
@@ -995,12 +1011,12 @@ ingress:
                     )}
                   </>
                 )}
-              </div>
+              </fieldset>
             </>
           )}
           <div className="dialog-buttons">
-            <button className="btn" onClick={onClose}>{t('Cancel')}</button>
-            <button className="btn primary" onClick={() => void save()}>{t('Save')}</button>
+            <button className="btn" onClick={onClose}>{isOwner ? t('Cancel') : t('Close')}</button>
+            {isOwner && <button className="btn primary" onClick={() => void save()}>{t('Save')}</button>}
           </div>
         </div>
       </div>

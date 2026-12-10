@@ -48,6 +48,10 @@ Only the owner can:
   (**With nobody in charge…**)
 - see the full workspace list in **Manage users**; an admin sees only the
   workspaces they administer themselves
+- change the [instance settings](administration.md#instance-settings): the
+  sign-in apps, who may register, mail, the public address, the tunnel,
+  [webhooks](webhooks.md) and how long the activity log is kept. Every admin
+  sees them
 
 The owner cannot be deactivated or deleted, and their admin rights cannot be
 revoked: *"The owner cannot be deactivated. Hand the owner role on first."* The
@@ -58,15 +62,16 @@ grants they were holding end at that moment.
 ### Admin
 
 An admin manages **people, not content**. They create accounts, invite, see the
-user list, and configure the instance settings, mail, the tunnel and
-[webhooks](webhooks.md).
+user list, and see how the instance is set up: the instance settings, mail, the
+tunnel and [webhooks](webhooks.md) are shown to them, and the owner changes them.
 
-Three things an admin deliberately cannot do, because without them the boundary
+Four things an admin deliberately cannot do, because without them the boundary
 would be decoration (whoever can set a password can sign in and read everything):
 
 | An admin cannot | Why |
 | --- | --- |
 | set another account's password or email | that is signing in as them |
+| change the instance settings, the mailbox, the tunnel or a webhook | the sign-in apps, the mail that carries invitations and the address in every link decide who signs in as whom, so changing them is a way of signing in as somebody else. The dialog says *Only the owner of this instance can change these settings. You see them as they are.* |
 | add themselves to somebody else's workspace | *"You cannot grant yourself access here. Use emergency access, which is logged."* |
 | export a workspace they are not a member of | export follows membership, not the admin flag |
 

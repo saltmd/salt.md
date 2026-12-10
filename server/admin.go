@@ -206,11 +206,8 @@ func (s *Server) handleGetSettings(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, s.loadSettings())
 }
 
+// handlePutSettings is the owner's alone (ownerOnly in server.go).
 func (s *Server) handlePutSettings(w http.ResponseWriter, r *http.Request) {
-	if !requestUser(r).IsAdmin {
-		httpError(w, 403, "admin only")
-		return
-	}
 	var body struct {
 		InstanceName             *string `json:"instanceName"`
 		SignupMode               *string `json:"signupMode"`

@@ -8,8 +8,9 @@ Microsoft, or an agent connecting from somewhere else, you need two things: a
 name the outside world can resolve, and salt.md knowing what that name is.
 
 This page covers both. It is written for whoever administers the instance:
-everything here lives in **Instance settings**, which only instance admins see
-(the account menu at the bottom of the sidebar → **Instance settings**).
+everything here lives in **Instance settings**, which instance admins see and
+only the owner changes (the account menu at the bottom of the sidebar →
+**Instance settings**).
 
 ## The public base address
 

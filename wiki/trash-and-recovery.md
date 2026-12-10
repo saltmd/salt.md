@@ -211,7 +211,7 @@ passes the cutoff. A sub-page thrown away three weeks before its parent
 therefore expires three weeks earlier, and restoring the parent afterwards gives
 it back incomplete, with nothing on screen to say a piece is missing.
 
-An instance admin changes the retention in Instance settings → **General** →
+The owner changes the retention in Instance settings → **General** →
 *Empty the trash automatically after (days, 0 = never)*. The range is 0 to 3650
 days; **0 switches the sweep off entirely**, and then nothing ever leaves the
 trash on its own. Instance settings → **Maintenance** shows the live figure as

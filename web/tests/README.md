@@ -54,6 +54,11 @@ Callout coverage: all seven preset icons, immediate background changes when
 cycling icons, existing saved blocks, light/dark appearance, dark-mode text
 contrast, and persistence after reload without changing the callout text.
 
+Instance settings cover the owner's dialog and the view an admin who is not
+the owner gets: the same tabs, every control greyed out, no mailbox links, no
+Save, and one sentence saying why. The two Microsoft sign-in refusals are checked
+as the sentences the sign-in page shows.
+
 Property ordering covers dragging in both directions and across multiple rows,
 Save/Cancel, persistence after reload, unchanged row values and view settings,
 ignoring unrelated drags, and narrow layouts.

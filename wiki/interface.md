@@ -252,7 +252,7 @@ and opening any of its dialogs closes whatever else was open.
 | **Notes mode** | toggle, with a dot showing its state |
 | **Salt fonts** | toggle, with a dot showing its state |
 | **Manage users** | instance admins only (see [Administration](administration.md)) |
-| **Instance settings** | instance admins only |
+| **Instance settings** | instance admins see it, only the owner changes it |
 | **Sign out** | |
 
 ### Profile

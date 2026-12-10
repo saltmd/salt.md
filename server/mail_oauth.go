@@ -39,13 +39,12 @@ func (s *Server) mailProviderConfigured() (provider, address string) {
 	return p, s.setting("mail_oauth_address", "")
 }
 
-// ---- Admin consent flow ----
+// ---- Consent flow, the owner's (ownerOnly in server.go) ----
+//
+// The connected mailbox sends every invitation, and whoever connects it reads
+// them in its Sent folder, links included.
 
 func (s *Server) handleMailOAuthStart(w http.ResponseWriter, r *http.Request) {
-	if !requestUser(r).IsAdmin {
-		httpError(w, 403, "admin only")
-		return
-	}
 	pname := r.PathValue("provider")
 	prov, ok := s.oauthEndpoints(pname)
 	if !ok {
@@ -101,11 +100,7 @@ func (s *Server) handleMailOAuthStart(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handleMailOAuthCallback(w http.ResponseWriter, r *http.Request) {
 	// The session cookie travels with top-level redirects (SameSite=Lax), so the
-	// callback stays bound to the admin.
-	if !requestUser(r).IsAdmin {
-		httpError(w, 403, "admin only")
-		return
-	}
+	// callback stays bound to the owner.
 	pname := r.PathValue("provider")
 	prov, ok := s.oauthEndpoints(pname)
 	if !ok {
@@ -193,24 +188,16 @@ func (s *Server) handleMailOAuthCallback(w http.ResponseWriter, r *http.Request)
 }
 
 func (s *Server) handleMailOAuthDisconnect(w http.ResponseWriter, r *http.Request) {
-	if !requestUser(r).IsAdmin {
-		httpError(w, 403, "admin only")
-		return
-	}
 	s.setSetting("mail_provider", "")
 	s.setSetting("mail_oauth_refresh", "")
 	s.setSetting("mail_oauth_address", "")
 	writeJSON(w, map[string]any{"ok": true})
 }
 
-// handleMailTest sends a test message to the calling admin via whatever is
-// configured (provider or SMTP) — instant feedback for the settings dialog.
+// handleMailTest sends a test message to the owner via whatever is configured
+// (provider or SMTP) — instant feedback for the settings dialog.
 func (s *Server) handleMailTest(w http.ResponseWriter, r *http.Request) {
 	u := requestUser(r)
-	if !u.IsAdmin {
-		httpError(w, 403, "admin only")
-		return
-	}
 	if err := s.sendMail(u.Email, "salt.md test message", "Sending mail works! 🧂"); err != nil {
 		httpErrorFrom(w, 400, err)
 		return

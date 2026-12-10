@@ -6,15 +6,17 @@ over and over whether anything is new, Salt calls it. That is what Zapier, Make
 and n8n need to start a scenario, and it is what a script on your own server
 needs to react to a page without polling.
 
-Webhooks are instance configuration, not content. Only an instance admin can add
-or remove one, and only from a signed-in browser: an [API token](api.md) cannot
+Webhooks are instance configuration, not content. Only the instance owner can
+add or remove one, every instance admin sees the list, and only from a signed-in
+browser: an [API token](api.md) cannot
 reach them whatever its scope. A hook is instance-wide: it is not attached to a
 workspace and it fires for pages in every workspace on the instance.
 
 ## Adding one
 
 1. Open the user menu (your avatar, bottom left) and choose **Instance
-   settings**. The item appears only for instance admins.
+   settings**. The item appears for instance admins; adding and removing is
+   the owner's.
 2. Go to the **Webhooks** tab.
 3. Under **Address to call**, paste the URL your receiver listens on. It has to
    start with `https://` or `http://`, name a host, and be at most 500
@@ -176,7 +178,7 @@ Two things about the body are deliberate, and worth knowing before you build on
 it.
 
 **It never carries the page content.** Id, title, workspace and path, never the
-blocks. A webhook address is typed once by an admin and then sends forever to a
+blocks. A webhook address is typed once and then sends forever to a
 host nobody re-checks; if the message carried the text, one careless paste would
 become a standing export of everything anybody writes. A receiver that is
 allowed to read the page can fetch it with its own credentials (see
@@ -257,7 +259,7 @@ internet is allowed".
 The reason for it is not caution for its own sake. Salt sits inside a network
 and can reach neighbours that the internet cannot: routers, hypervisors, the
 metadata service that hands out cloud credentials. A field that makes the server
-call any address an admin can type is the classic way a harmless feature becomes
+call any address somebody can type is the classic way a harmless feature becomes
 a way in from outside. The check happens at delivery time and against the
 resolved address, not against the text of the URL, so a host name that quietly
 starts pointing inward is caught too.
@@ -337,8 +339,8 @@ produces nothing for that address.
 `GET /api/webhooks` returns the configured hooks as JSON: id, url, events,
 active, createdAt, lastStatus, lastAt. The secret is not among them, for any
 hook, ever. `POST /api/webhooks` creates one and its answer is the only place
-the secret appears. `DELETE /api/webhooks/{id}` removes one. All three need an
-admin's browser session.
+the secret appears. `DELETE /api/webhooks/{id}` removes one. All three need a
+browser session: listing an instance admin's, adding and removing the owner's.
 
 One field needs a warning: `active` is always `true`. It is set when the hook is
 created and nothing in the product ever changes it: there is no enable/disable

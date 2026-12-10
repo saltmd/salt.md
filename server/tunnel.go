@@ -434,11 +434,8 @@ func (s *Server) handlePublicAccess(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, out)
 }
 
+// handleTunnelAction is the owner's alone (ownerOnly in server.go).
 func (s *Server) handleTunnelAction(w http.ResponseWriter, r *http.Request) {
-	if !requestUser(r).IsAdmin {
-		httpError(w, 403, "admin only")
-		return
-	}
 	var body struct {
 		Action string `json:"action"` // start-quick | start-token | stop | update-cloudflared | cloudflared-autoupdate
 		Token  string `json:"token"`

@@ -207,9 +207,14 @@ func New(dataDir string, dist fs.FS) (*Server, error) {
 	m.HandleFunc("GET /api/oauth/{provider}/start", s.handleOAuthStart)
 	m.HandleFunc("GET /api/oauth/{provider}/callback", s.handleOAuthCallback)
 
-	// Instance administration (admin-gated inside the handlers).
+	// Instance administration. Every admin sees how the instance is set up;
+	// changing it is the owner's, as roles.go has it. The sign-in apps decide
+	// who signs in as whom, the mail carries every invitation, the public
+	// address goes into every link and the tunnel decides where the instance
+	// answers. An admin who could change those could sign in as somebody else,
+	// the owner included, or catch the links meant for others.
 	m.HandleFunc("GET /api/settings", s.auth(s.handleGetSettings))
-	m.HandleFunc("PUT /api/settings", s.auth(s.sessionOnly(s.handlePutSettings)))
+	m.HandleFunc("PUT /api/settings", s.ownerOnly(s.handlePutSettings))
 	m.HandleFunc("GET /api/admin/info", s.auth(s.handleAdminInfo))
 	m.HandleFunc("GET /api/update", s.adminOnly(s.handleUpdate))
 	m.HandleFunc("GET /api/templates", s.auth(s.handleListTemplates))
@@ -218,11 +223,11 @@ func New(dataDir string, dist fs.FS) (*Server, error) {
 	m.HandleFunc("GET /api/admin/backup", s.auth(s.sessionOnly(s.handleAdminBackup)))
 	m.HandleFunc("GET /api/admin/public-access", s.auth(s.handlePublicAccess))
 	m.HandleFunc("GET /api/public-base", s.auth(s.handlePublicBase))
-	m.HandleFunc("POST /api/admin/tunnel", s.auth(s.sessionOnly(s.handleTunnelAction)))
-	m.HandleFunc("GET /api/admin/mail-oauth/{provider}/start", s.auth(s.handleMailOAuthStart))
-	m.HandleFunc("GET /api/admin/mail-oauth/{provider}/callback", s.auth(s.handleMailOAuthCallback))
-	m.HandleFunc("POST /api/admin/mail-oauth/disconnect", s.auth(s.sessionOnly(s.handleMailOAuthDisconnect)))
-	m.HandleFunc("POST /api/admin/mail-test", s.auth(s.sessionOnly(s.handleMailTest)))
+	m.HandleFunc("POST /api/admin/tunnel", s.ownerOnly(s.handleTunnelAction))
+	m.HandleFunc("GET /api/admin/mail-oauth/{provider}/start", s.ownerOnly(s.handleMailOAuthStart))
+	m.HandleFunc("GET /api/admin/mail-oauth/{provider}/callback", s.ownerOnly(s.handleMailOAuthCallback))
+	m.HandleFunc("POST /api/admin/mail-oauth/disconnect", s.ownerOnly(s.handleMailOAuthDisconnect))
+	m.HandleFunc("POST /api/admin/mail-test", s.ownerOnly(s.handleMailTest))
 	// Inviting is account administration, not content.
 	m.HandleFunc("POST /api/invites", s.auth(s.sessionOnly(s.handleCreateInvite)))
 	m.HandleFunc("GET /api/invites/{token}", s.handleInviteInfo)
@@ -240,7 +245,9 @@ func New(dataDir string, dist fs.FS) (*Server, error) {
 
 	m.HandleFunc("GET /api/users", s.adminOnly(s.handleListUsers))
 	m.HandleFunc("GET /licenses", s.handleLicenses)
-	m.HandleFunc("POST /api/admin/audit-prune", s.adminOnly(s.handleAuditPrune))
+	// The activity log is where what admins did stays on record, so its period
+	// and its clean-up are the owner's (the period is a setting).
+	m.HandleFunc("POST /api/admin/audit-prune", s.ownerOnly(s.handleAuditPrune))
 	m.HandleFunc("GET /api/admin/access", s.adminOnly(s.handleAccessOverview))
 	m.HandleFunc("PUT /api/admin/membership", s.adminOnly(s.handleAdminMembership))
 	// Workspaces from Microsoft groups. ownerOnly: a mapping hands out
@@ -267,12 +274,15 @@ func New(dataDir string, dist fs.FS) (*Server, error) {
 	m.HandleFunc("POST /api/admin/stranded-workspaces/{id}/adopt", s.ownerOnly(s.handleAdoptWorkspace))
 	m.HandleFunc("DELETE /api/admin/stranded-workspaces/{id}", s.ownerOnly(s.handleDeleteStrandedWorkspace))
 
-	// Webhooks are instance configuration, not content: an admin points the
-	// server at a foreign host and it calls out from then on. adminOnly, and
-	// deliberately absent from MCP for the same reason API tokens are.
+	// Webhooks are instance configuration, not content: whoever adds one points
+	// the server at a foreign host, and it calls out from then on with the title
+	// and workspace of every page that changes, in every workspace. Adding and
+	// removing is the owner's like the rest of the configuration; every admin
+	// sees the list. Deliberately absent from MCP for the same reason API
+	// tokens are.
 	m.HandleFunc("GET /api/webhooks", s.adminOnly(s.handleListWebhooks))
-	m.HandleFunc("POST /api/webhooks", s.adminOnly(s.handleCreateWebhook))
-	m.HandleFunc("DELETE /api/webhooks/{id}", s.adminOnly(s.handleDeleteWebhook))
+	m.HandleFunc("POST /api/webhooks", s.ownerOnly(s.handleCreateWebhook))
+	m.HandleFunc("DELETE /api/webhooks/{id}", s.ownerOnly(s.handleDeleteWebhook))
 
 	m.HandleFunc("GET /api/tokens", s.auth(s.sessionOnly(s.handleListTokens)))
 	m.HandleFunc("POST /api/tokens", s.auth(s.sessionOnly(s.handleCreateToken)))

@@ -253,6 +253,12 @@ export function serverMessage(code: string, fallback: string, data?: ErrorData):
       return t('The session could not be created.');
     case 'oauth_wrong_tenant':
       return t('This Microsoft account belongs to a different organisation than the one this instance is set up for.');
+    case 'oauth_ms_email_unverified':
+      return t('Microsoft does not confirm this address for your account, so it cannot sign you in here.');
+    case 'oauth_linked_elsewhere':
+      return t(
+        'This account is linked to a Microsoft account of another organisation. Sign in with that one, or ask the owner of this instance.',
+      );
     // Not a sign-in error but the settings dialog's, kept beside the others
     // about the same tenant.
     case 'oauth_tenant_invalid':

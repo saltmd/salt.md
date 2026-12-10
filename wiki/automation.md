@@ -40,8 +40,9 @@ thrown away. It is the only thing that calls **you** when content changes;
 without it, every integration has to ask over and over whether anything is new.
 
 Set up in the user menu under **Instance settings → Webhooks**. This is an
-instance-wide setting and **only an administrator sees it**: a hook belongs to
-the server, not to a workspace or a person. It also needs a browser: the webhook
+instance-wide setting: every administrator sees it, and **only the owner adds
+or removes a hook**, because a hook belongs to the server, not to a workspace or
+a person. It also needs a browser: the webhook
 endpoints refuse an API token, an administrator's own included, with
 `session_required`.
 

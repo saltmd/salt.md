@@ -738,7 +738,7 @@
         }
       ],
       "takenAt": {
-        "web/src/components/AdminSettings.tsx": "cf754e2864f7",
+        "web/src/components/AdminSettings.tsx": "77a733ed8d92",
         "server/uploads.go": "de2a2e0a275a",
         "server/instance.go": "c35df9908986",
         "web/src/theme.css": "6a5de72d7e2c"
@@ -778,8 +778,8 @@
         }
       ],
       "takenAt": {
-        "web/src/components/AdminSettings.tsx": "cf754e2864f7",
-        "server/oauth.go": "5aeb0c383722",
+        "web/src/components/AdminSettings.tsx": "77a733ed8d92",
+        "server/oauth.go": "4c37b3ba837c",
         "web/src/theme.css": "6a5de72d7e2c"
       },
       "element": ".dialog"
@@ -822,7 +822,7 @@
       ],
       "takenAt": {
         "web/src/components/GroupSync.tsx": "70e0027455bd",
-        "web/src/components/AdminSettings.tsx": "cf754e2864f7",
+        "web/src/components/AdminSettings.tsx": "77a733ed8d92",
         "server/groupsync_http.go": "1770857e5116",
         "web/src/theme.css": "6a5de72d7e2c"
       },
@@ -862,9 +862,9 @@
         }
       ],
       "takenAt": {
-        "web/src/components/AdminSettings.tsx": "cf754e2864f7",
-        "server/mail_oauth.go": "c0c8f5845c0c",
-        "server/admin.go": "9944e4a05e91",
+        "web/src/components/AdminSettings.tsx": "77a733ed8d92",
+        "server/mail_oauth.go": "d086e5fded79",
+        "server/admin.go": "f66216a68a33",
         "web/src/theme.css": "6a5de72d7e2c"
       },
       "element": ".dialog"
@@ -901,7 +901,7 @@
         }
       ],
       "takenAt": {
-        "web/src/components/AdminSettings.tsx": "cf754e2864f7",
+        "web/src/components/AdminSettings.tsx": "77a733ed8d92",
         "web/src/theme.css": "6a5de72d7e2c"
       },
       "element": ".dialog"
@@ -939,7 +939,7 @@
         }
       ],
       "takenAt": {
-        "web/src/components/AdminSettings.tsx": "cf754e2864f7",
+        "web/src/components/AdminSettings.tsx": "77a733ed8d92",
         "server/webhooks.go": "49e796d4fa6b",
         "web/src/theme.css": "6a5de72d7e2c"
       },
@@ -979,7 +979,7 @@
       ],
       "element": ".dialog",
       "takenAt": {
-        "web/src/components/AdminSettings.tsx": "cf754e2864f7",
+        "web/src/components/AdminSettings.tsx": "77a733ed8d92",
         "server/export_html.go": "d036248c8d29",
         "web/src/theme.css": "6a5de72d7e2c"
       }
@@ -1017,7 +1017,7 @@
         }
       ],
       "takenAt": {
-        "web/src/components/AdminSettings.tsx": "cf754e2864f7",
+        "web/src/components/AdminSettings.tsx": "77a733ed8d92",
         "server/backup.go": "7a2fc9954d76",
         "web/src/theme.css": "6a5de72d7e2c"
       },
@@ -1051,8 +1051,8 @@
         }
       ],
       "takenAt": {
-        "web/src/components/AdminSettings.tsx": "cf754e2864f7",
-        "server/admin.go": "9944e4a05e91",
+        "web/src/components/AdminSettings.tsx": "77a733ed8d92",
+        "server/admin.go": "f66216a68a33",
         "server/lifecycle_account.go": "bb4c997808a6",
         "web/src/theme.css": "6a5de72d7e2c"
       },

@@ -387,7 +387,7 @@ for years carries every change it has seen. That costs roughly 300 bytes per
 change, so a million changes is about 270 MB: real, but small beside the files
 most instances hold.
 
-An admin can shorten it in **Instance settings → Maintenance → Keep the activity
+The owner can shorten it in **Instance settings → Maintenance → Keep the activity
 log for**: *Forever*, 30, 60, 180 or 365 days, or any period you type. Older
 entries are removed once a day, in small batches so the sweep never blocks the
 instance. **Clean up now** applies the period immediately and reports how many

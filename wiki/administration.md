@@ -7,10 +7,11 @@ who installed salt.md and for anyone they made an instance admin. It describes
 what the dialogs actually do; the role model behind them is in
 [Permissions](permissions.md).
 
-Two words matter throughout. An **instance admin** manages people and the
-server's configuration. The **owner** is exactly one account and additionally
-holds the account lifecycle, emergency access and the backup. Almost everything
-below is open to any admin; the owner-only parts say so.
+Two words matter throughout. An **instance admin** manages people and sees how
+the server is configured. The **owner** is exactly one account and additionally
+holds the configuration itself, the account lifecycle, emergency access and the
+backup. Every admin sees everything below; the parts only the owner can change
+say so, and the instance settings are one of them.
 
 ## Where administration lives
 
@@ -18,7 +19,7 @@ Everything is reached from the sidebar.
 
 | Dialog | How to get there | Who sees it |
 | --- | --- | --- |
-| **Instance settings** | your name at the bottom of the sidebar → **Instance settings** | instance admins |
+| **Instance settings** | your name at the bottom of the sidebar → **Instance settings** | instance admins see it, the owner changes it |
 | **Manage users** | your name at the bottom of the sidebar → **Manage users** | instance admins |
 | **Workspaces with nobody in charge** | the workspace name at the top → **With nobody in charge…** | the owner |
 | **Workspace members** (invitations) | the workspace name at the top → **Workspace settings** → **Members** | admins of that workspace |
@@ -55,6 +56,16 @@ name and the signup policy in one pass. Some controls do **not** wait for Save
 because they act the moment you press them: starting or stopping a tunnel,
 connecting or disconnecting a mail account, sending a test mail, and adding or
 removing a webhook. **Cancel** therefore does not undo those.
+
+Only the owner changes anything here. An admin who is not the owner opens the
+same dialog to read it: every field and button is greyed out, **Save** is gone,
+**Cancel** reads **Close**, and the top says *Only the owner of this instance
+can change these settings. You see them as they are.* The server holds the same
+line for every change made outside the dialog, the tunnel, the mailbox, the test
+mail, the webhooks and **Clean up now** included: *Only the owner of this
+instance can do that.* The reason is in [Permissions](permissions.md#admin):
+the sign-in apps, the mail that carries invitations and the address in every
+link decide who signs in as whom.
 
 ### General
 
@@ -303,9 +314,10 @@ its section starts on.
 ### Maintenance
 
 **Download backup (.tar.gz)** produces a consistent snapshot of the whole
-database plus every upload, in one archive. It is **owner-only**: the button is
-visible to any admin, but the server answers *"Only the owner can download an
-instance backup. It contains every workspace."* The archive holds every
+database plus every upload, in one archive. It is **owner-only**: an admin who
+is not the owner sees the button greyed out with the rest of the dialog, and the
+server answers a direct request with *"Only the owner can download an instance
+backup. It contains every workspace."* The archive holds every
 workspace, every file and every password hash, which is why it does not follow
 the admin flag.
 

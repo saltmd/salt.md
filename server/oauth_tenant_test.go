@@ -28,10 +28,14 @@ const (
 
 // msStub stands in for login.microsoftonline.com. It notes where each request
 // went, which is what these tests are about, and answers every token request
-// with an id_token whose tid names the directory the account came from.
+// with an id_token whose tid names the directory the account came from. email
+// (ada@example.com unless set), oid and extra shape the account that signs in.
 type msStub struct {
 	next  http.RoundTripper
 	tid   string
+	email string
+	oid   string
+	extra map[string]any
 	calls []string
 }
 
@@ -40,7 +44,18 @@ func (m *msStub) RoundTrip(r *http.Request) (*http.Response, error) {
 		return m.next.RoundTrip(r)
 	}
 	m.calls = append(m.calls, r.URL.Scheme+"://"+r.URL.Host+r.URL.Path)
-	claims, _ := json.Marshal(map[string]string{"email": "ada@example.com", "name": "Ada", "tid": m.tid})
+	email := m.email
+	if email == "" {
+		email = "ada@example.com"
+	}
+	c := map[string]any{"email": email, "name": "Ada", "tid": m.tid}
+	if m.oid != "" {
+		c["oid"] = m.oid
+	}
+	for k, v := range m.extra {
+		c[k] = v
+	}
+	claims, _ := json.Marshal(c)
 	body, _ := json.Marshal(map[string]string{
 		"access_token":  "access",
 		"refresh_token": "refresh",
@@ -292,5 +307,128 @@ func TestMicrosoftTenantSettingIsChecked(t *testing.T) {
 	}
 	if got := s.setting("instance_name", ""); got == "Changed" {
 		t.Error("a refused tenant left the rest of the dialog saved")
+	}
+}
+
+// sessionUser is the account a response's session cookie signs in, or "".
+func sessionUser(s *Server, rec *httptest.ResponseRecorder) string {
+	for _, c := range rec.Result().Cookies() {
+		if c.Name == sessionCookie && c.Value != "" {
+			var id string
+			s.db.QueryRow(`SELECT user_id FROM sessions WHERE token_hash = ?`, tokenHash(c.Value)).Scan(&id)
+			return id
+		}
+	}
+	return ""
+}
+
+const (
+	oidOwner     = "11111111-2222-4333-8444-555555555555"
+	oidSuccessor = "66666666-7777-4888-9999-aaaaaaaaaaaa"
+	oidStranger  = "bbbbbbbb-cccc-4ddd-8eee-ffffffffffff"
+)
+
+// microsoftSignIn walks a sign-in and returns the response and the error code
+// the browser was sent back with ("" when it got in).
+func microsoftSignIn(t *testing.T, s *Server) (*httptest.ResponseRecorder, string) {
+	t.Helper()
+	_, cb := microsoftRoundTrip(t, s, "/api/oauth/microsoft", "")
+	loc, _ := url.Parse(cb.Header().Get("Location"))
+	return cb, loc.Query().Get("oauthError")
+}
+
+// With no tenant set, any organisation signs in here, and an organisation can
+// give an account of its own any address at all, a colleague's at another
+// company included. Once an account has signed in from
+// one directory, a sign-in from another directory does not get it on the
+// strength of the address. Its own directory still decides who holds the
+// address, and once the owner names a directory, that one does.
+func TestAnotherDirectoryDoesNotGetALinkedAccount(t *testing.T) {
+	s, _ := withMicrosoftClient(t)
+	var ownerID string
+	s.db.QueryRow(`SELECT id FROM users WHERE email = 'admin@example.com'`).Scan(&ownerID)
+	if !s.isOwner(ownerID) {
+		t.Fatal("fixture: admin@example.com is not the owner")
+	}
+	link := func() (tid, oid string) {
+		s.db.QueryRow(`SELECT ms_tid, ms_oid FROM users WHERE id = ?`, ownerID).Scan(&tid, &oid)
+		return tid, oid
+	}
+	stub := stubMicrosoft(t, tenantID)
+	stub.email, stub.oid = "admin@example.com", oidOwner
+	if cb, code := microsoftSignIn(t, s); code != "" || sessionUser(s, cb) != ownerID {
+		t.Fatalf("the owner's first Microsoft sign-in: %q, signed in as %q", code, sessionUser(s, cb))
+	}
+
+	stub.tid, stub.oid = otherTenantID, oidStranger
+	cb, code := microsoftSignIn(t, s)
+	if code != "oauth_linked_elsewhere" || hasSession(cb) {
+		t.Errorf("another directory with the owner's address: %q, signed in as %q, want oauth_linked_elsewhere and nobody", code, sessionUser(s, cb))
+	}
+	if tid, oid := link(); tid != tenantID || oid != oidOwner {
+		t.Errorf("the refused sign-in moved the owner's link to %s/%s", tid, oid)
+	}
+
+	stub.tid, stub.oid = tenantID, oidOwner
+	if cb, code := microsoftSignIn(t, s); code != "" || sessionUser(s, cb) != ownerID {
+		t.Errorf("the owner's own directory account: %q, signed in as %q", code, sessionUser(s, cb))
+	}
+	stub.oid = oidSuccessor
+	if cb, code := microsoftSignIn(t, s); code != "" || sessionUser(s, cb) != ownerID {
+		t.Errorf("a successor account in the same directory: %q, signed in as %q", code, sessionUser(s, cb))
+	}
+	if tid, oid := link(); tid != tenantID || oid != oidSuccessor {
+		t.Errorf("the successor in the same directory did not take the link over: %s/%s", tid, oid)
+	}
+
+	s.setSetting(settingMSTenant, otherTenantID)
+	stub.tid, stub.oid = otherTenantID, oidStranger
+	if cb, code := microsoftSignIn(t, s); code != "" || sessionUser(s, cb) != ownerID {
+		t.Errorf("the directory the owner named: %q, signed in as %q", code, sessionUser(s, cb))
+	}
+	if tid, oid := link(); tid != otherTenantID || oid != oidStranger {
+		t.Errorf("the move to the named directory left the link at %s/%s", tid, oid)
+	}
+}
+
+// An address Microsoft says the account's organisation has not verified names
+// nobody here: it matches no account and starts none. An account that signed
+// in from that very directory account before is known by it, not by the
+// address.
+func TestAnAddressMicrosoftHasNotVerifiedMatchesNobody(t *testing.T) {
+	s, _ := withMicrosoftClient(t)
+	s.setSetting("signup_mode", "open")
+	var adaID string
+	s.db.QueryRow(`SELECT id FROM users WHERE email = 'ada@example.com'`).Scan(&adaID)
+	stub := stubMicrosoft(t, otherTenantID)
+	stub.oid = oidStranger
+
+	for _, email := range []string{"ada@example.com", "newcomer@example.com"} {
+		stub.email = email
+		for _, claim := range []map[string]any{
+			{"xms_edov": false},
+			{"xms_edov": "0"},
+			{"email_verified": false},
+		} {
+			stub.extra = claim
+			cb, code := microsoftSignIn(t, s)
+			if code != "oauth_ms_email_unverified" || hasSession(cb) {
+				t.Errorf("%s with %v: %q, signed in as %q, want oauth_ms_email_unverified and nobody", email, claim, code, sessionUser(s, cb))
+			}
+		}
+	}
+	var made int
+	s.db.QueryRow(`SELECT COUNT(*) FROM users WHERE email = 'newcomer@example.com'`).Scan(&made)
+	if made != 0 {
+		t.Error("an unverified address was given an account")
+	}
+
+	stub.email, stub.extra = "ada@example.com", map[string]any{"xms_edov": true}
+	if cb, code := microsoftSignIn(t, s); code != "" || sessionUser(s, cb) != adaID {
+		t.Fatalf("a verified address: %q, signed in as %q", code, sessionUser(s, cb))
+	}
+	stub.extra = map[string]any{"xms_edov": false}
+	if cb, code := microsoftSignIn(t, s); code != "" || sessionUser(s, cb) != adaID {
+		t.Errorf("the linked directory account, address unverified: %q, signed in as %q", code, sessionUser(s, cb))
 	}
 }
