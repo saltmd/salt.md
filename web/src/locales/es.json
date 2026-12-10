@@ -1232,5 +1232,6 @@
   "{n} unread notifications": {
     "one": "{n} notificación sin leer",
     "other": "{n} notificaciones sin leer"
-  }
+  },
+  "Undo board move": "Deshacer movimiento de tarjeta"
 }

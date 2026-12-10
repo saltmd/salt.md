@@ -1345,5 +1345,6 @@
     "other": "{n} ungelesene Benachrichtigungen"
   },
   "Only its author or an admin of the workspace can delete this comment.": "Nur wer ihn geschrieben hat oder ein Workspace-Admin kann diesen Kommentar löschen.",
-  "replied in your thread": "hat in deiner Diskussion geantwortet"
+  "replied in your thread": "hat in deiner Diskussion geantwortet",
+  "Undo board move": "Verschieben einer Karte rückgängig machen"
 }
