@@ -872,7 +872,6 @@
   "The provider refused to send the message.",
   "The session could not be created.",
   "The template could not be used",
-  "The thread changed. Reopen it before replying.",
   "The token could not be created",
   "The two new passwords do not match",
   "The version in use could not be read.",

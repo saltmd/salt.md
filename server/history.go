@@ -197,7 +197,7 @@ func (s *Server) handleCreateComment(w http.ResponseWriter, r *http.Request) {
 	pageID := r.PathValue("id")
 	u := requestUser(r)
 	if !s.canWriteReq(r, pageID) {
-		httpError(w, 403, "forbidden")
+		httpErrorCode(w, 403, "comment_forbidden", "You cannot write comments on this page.")
 		return
 	}
 	var body commentInput
@@ -267,12 +267,14 @@ func commentAgent(agent, label string) (string, string) {
 func (s *Server) handleResolveComment(w http.ResponseWriter, r *http.Request) {
 	commentID := r.PathValue("id")
 	var pageID string
-	if s.db.QueryRow(`SELECT page_id FROM comments WHERE id = ?`, commentID).Scan(&pageID) != nil {
-		httpError(w, 404, "comment not found")
+	// Not found when the caller may not even read the page: a 403 would tell
+	// them the comment exists.
+	if s.db.QueryRow(`SELECT page_id FROM comments WHERE id = ?`, commentID).Scan(&pageID) != nil || !s.canReadReq(r, pageID) {
+		httpErrorCode(w, 404, "comment_not_found", "Comment not found")
 		return
 	}
 	if !s.canWriteReq(r, pageID) {
-		httpError(w, 403, "forbidden")
+		httpErrorCode(w, 403, "comment_forbidden", "You cannot write comments on this page.")
 		return
 	}
 	var body struct {
@@ -294,7 +296,7 @@ func (s *Server) handleDeleteComment(w http.ResponseWriter, r *http.Request) {
 	commentID := r.PathValue("id")
 	var pageID, authorID string
 	if s.db.QueryRow(`SELECT page_id, author_id FROM comments WHERE id = ?`, commentID).Scan(&pageID, &authorID) != nil {
-		httpError(w, 404, "comment not found")
+		httpErrorCode(w, 404, "comment_not_found", "Comment not found")
 		return
 	}
 	if !s.canReadReq(r, pageID) {
@@ -310,11 +312,17 @@ func (s *Server) handleDeleteComment(w http.ResponseWriter, r *http.Request) {
 	// deleted comments wherever its person had written one (delete_comment over
 	// MCP had the same hole).
 	if !s.credentialMayEnter(u, ws) {
-		httpError(w, 404, "comment not found")
+		httpErrorCode(w, 404, "comment_not_found", "Comment not found")
+		return
+	}
+	// Deleting is writing, as it is over MCP: an author who has become a
+	// viewer could delete here and not through an agent.
+	if !s.canWriteReq(r, pageID) {
+		httpErrorCode(w, 403, "comment_forbidden", "You cannot write comments on this page.")
 		return
 	}
 	if authorID != u.ID && !s.isWorkspaceAdmin(u.ID, ws) {
-		httpError(w, 403, "forbidden")
+		httpErrorCode(w, 403, "comment_delete_forbidden", "Only its author or an admin of the workspace can delete this comment.")
 		return
 	}
 	if err := s.deleteThreadComment(commentID); err != nil {

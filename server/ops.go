@@ -138,6 +138,7 @@ func (s *Server) runCleanup() {
 	// auditRetentionDays) and wrong for an instance that has to promise its
 	// people a limit. Off unless an admin sets a period.
 	s.pruneAuditLog()
+	// Also the unread ones about pages their recipient can no longer open.
 	s.pruneReadNotifications()
 }
 

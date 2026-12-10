@@ -1325,7 +1325,6 @@
   "Sending…": "Wird gesendet…",
   "Show resolved threads": "Abgeschlossene Diskussionen anzeigen",
   "The page changed. Reload it before commenting.": "Die Seite hat sich geändert. Lade sie erneut, bevor du kommentierst.",
-  "The thread changed. Reopen it before replying.": "Die Diskussion hat sich geändert. Öffne sie erneut, bevor du antwortest.",
   "This comment is no longer available.": "Dieser Kommentar ist nicht mehr verfügbar.",
   "This comment was deleted. Choose another reply target.": "Dieser Kommentar wurde gelöscht. Wähle einen anderen Kommentar zum Antworten.",
   "This conversation is no longer available.": "Diese Diskussion ist nicht mehr verfügbar.",
@@ -1344,5 +1343,7 @@
   "{n} unread notifications": {
     "one": "{n} ungelesene Benachrichtigung",
     "other": "{n} ungelesene Benachrichtigungen"
-  }
+  },
+  "Only its author or an admin of the workspace can delete this comment.": "Nur wer ihn geschrieben hat oder ein Workspace-Admin kann diesen Kommentar löschen.",
+  "replied in your thread": "hat in deiner Diskussion geantwortet"
 }

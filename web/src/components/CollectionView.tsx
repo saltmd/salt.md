@@ -206,22 +206,39 @@ export default function CollectionView({ collectionId, pages, tagColors, onNavig
   // workspace, not per card (see handleCommentCounts).
   const [commentCounts, setCommentCounts] = useState<Record<string, number>>({});
   const workspaceId = pages.get(collectionId)?.workspaceId ?? '';
+  // For the listener below, which must not resubscribe on every change.
+  const rowsNow = useRef(rows);
+  rowsNow.current = rows;
   useEffect(() => {
     if (!workspaceId) return;
     let alive = true;
     // Answers can arrive out of order; only the newest request may paint.
     let latest = 0;
+    let timer = 0;
     const load = () => {
       const request = ++latest;
       void api.commentCounts(workspaceId).then((counts) => { if (alive && request === latest) setCommentCounts(counts); }).catch(() => {});
     };
+    // Every comment in the workspace is announced here, and each reload checks
+    // every commented page. Only a comment on one of this board's own rows
+    // changes what it shows, and an agent posting thirty in a row should cost
+    // one reload, not thirty.
+    const soon = () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(load, 250);
+    };
+    const onComment = (e: Event) => {
+      const pageId = (e as CustomEvent<string>).detail;
+      if (rowsNow.current.some((r) => r.id === pageId)) soon();
+    };
     load();
-    window.addEventListener('salt:comments-live', load);
-    window.addEventListener('salt:comments-refresh', load);
+    window.addEventListener('salt:comments-live', onComment);
+    window.addEventListener('salt:comments-refresh', soon);
     return () => {
       alive = false;
-      window.removeEventListener('salt:comments-live', load);
-      window.removeEventListener('salt:comments-refresh', load);
+      window.clearTimeout(timer);
+      window.removeEventListener('salt:comments-live', onComment);
+      window.removeEventListener('salt:comments-refresh', soon);
     };
     // Deliberately hangs off workspaceId alone: `pages` gets a new identity on
     // every change and would set off an endless loop here.

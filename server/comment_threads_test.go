@@ -571,15 +571,126 @@ func TestInboxRetentionUnreadAndPermissionAwareBatches(t *testing.T) {
 	if err := s.db.QueryRow(`SELECT COUNT(*) FROM notifications WHERE id<=5`).Scan(&n); err != nil || n != 0 {
 		t.Fatal("expired read rows survived", n, err)
 	}
-	if err := s.db.QueryRow(`SELECT COUNT(*) FROM notifications WHERE id=6 OR (read_at IS NULL AND created_at=?)`, old).Scan(&n); err != nil || n != 276 {
+	// The unread rows about the private page went too: nobody could read or
+	// acknowledge them, and every badge refresh paid for them.
+	if err := s.db.QueryRow(`SELECT COUNT(*) FROM notifications WHERE page_id=?`, hidden).Scan(&n); err != nil || n != 0 {
+		t.Fatal("unread rows about an unreadable page survived the cleanup", n, err)
+	}
+	if err := s.db.QueryRow(`SELECT COUNT(*) FROM notifications WHERE id=6 OR (read_at IS NULL AND created_at=?)`, old).Scan(&n); err != nil || n != 166 {
 		t.Fatal("cleanup erased unread/recent history", n, err)
 	}
 	rec := threadRequest(s, cookie, "POST", "/api/notifications/read", `{"through":170,"read":true}`)
 	if rec.Code != 200 || readInbox(t, s, cookie, "").Unread != 0 {
 		t.Fatal("mark-all did not cover all pages", rec.Body.String())
 	}
-	if err := s.db.QueryRow(`SELECT COUNT(*) FROM notifications WHERE read_at IS NULL`).Scan(&n); err != nil || n != 111 {
-		t.Fatal("mark-all touched hidden/other kinds", n, err)
+	if err := s.db.QueryRow(`SELECT COUNT(*) FROM notifications WHERE read_at IS NULL`).Scan(&n); err != nil || n != 1 {
+		t.Fatal("mark-all touched other kinds", n, err)
+	}
+}
+
+// A person who leaves a workspace takes no unread replies along, and one who
+// stays keeps theirs.
+func TestCleanupDropsUnreadRepliesAfterLeavingAWorkspace(t *testing.T) {
+	s := testServer(t)
+	a, _ := signedIn(t, s, "stays@example.test")
+	b, _ := signedIn(t, s, "leaves@example.test")
+	c, _ := signedIn(t, s, "answers@example.test")
+	ws := s.firstWorkspaceOf(t, a)
+	s.addMember(t, ws, b, "member")
+	s.addMember(t, ws, c, "member")
+	page := s.makePage(t, ws, a, "", "Plans", `{}`)
+	rootA := addThreadComment(t, s, &user{ID: a}, page, "From a", "", "")
+	rootB := addThreadComment(t, s, &user{ID: b}, page, "From b", "", "")
+	addThreadComment(t, s, &user{ID: c}, page, "To a", rootA, "")
+	addThreadComment(t, s, &user{ID: c}, page, "To b", rootB, "")
+	unread := func(who string) int {
+		var n int
+		if err := s.db.QueryRow(`SELECT COUNT(*) FROM notifications WHERE recipient_id=? AND read_at IS NULL`, who).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	if unread(a) != 1 || unread(b) != 1 {
+		t.Fatal("setup: each author should have one unread reply", unread(a), unread(b))
+	}
+	if _, err := s.db.Exec(`DELETE FROM workspace_members WHERE workspace_id=? AND user_id=?`, ws, b); err != nil {
+		t.Fatal(err)
+	}
+	s.pruneReadNotifications()
+	if unread(b) != 0 {
+		t.Fatal("the reply to someone who left stayed in their inbox for good")
+	}
+	if unread(a) != 1 {
+		t.Fatal("the cleanup took a reply its recipient can still read")
+	}
+}
+
+// The inbox says "replied to your comment" only when it did. The person who
+// started a thread hears of every reply in it, most of them to others.
+func TestInboxTellsAReplyToYouFromOneInYourThread(t *testing.T) {
+	s := testServer(t)
+	a, cookieA := signedIn(t, s, "starter@example.test")
+	b, cookieB := signedIn(t, s, "second@example.test")
+	c, _ := signedIn(t, s, "third@example.test")
+	ws := s.firstWorkspaceOf(t, a)
+	s.addMember(t, ws, b, "member")
+	s.addMember(t, ws, c, "member")
+	page := s.makePage(t, ws, a, "", "Roadmap", `{}`)
+	root := addThreadComment(t, s, &user{ID: a}, page, "Start", "", "")
+	reply := addThreadComment(t, s, &user{ID: b}, page, "To a", root, "")
+	addThreadComment(t, s, &user{ID: c}, page, "To b", reply, "")
+	toYou := map[string]bool{}
+	for _, n := range readInbox(t, s, cookieA, "").Items {
+		toYou[n.Preview] = n.ToYou
+	}
+	if len(toYou) != 2 || !toYou["To a"] || toYou["To b"] {
+		t.Fatalf("the thread's starter: %v", toYou)
+	}
+	items := readInbox(t, s, cookieB, "").Items
+	if len(items) != 1 || !items[0].ToYou {
+		t.Fatalf("the one answered: %+v", items)
+	}
+}
+
+// Deleting a comment is writing, over REST as over MCP, and the refusals carry
+// codes the browser can translate.
+func TestCommentDeleteAndResolveRulesCarryCodes(t *testing.T) {
+	s := testServer(t)
+	a, cookieA := signedIn(t, s, "owner-del@example.test")
+	b, cookieB := signedIn(t, s, "viewer-del@example.test")
+	c, cookieC := signedIn(t, s, "member-del@example.test")
+	_, cookieOut := signedIn(t, s, "outsider-del@example.test")
+	ws := s.firstWorkspaceOf(t, a)
+	s.addMember(t, ws, b, "member")
+	s.addMember(t, ws, c, "member")
+	page := s.makePage(t, ws, a, "", "Minutes", `{}`)
+	byA := addThreadComment(t, s, &user{ID: a}, page, "By a", "", "")
+	byB := addThreadComment(t, s, &user{ID: b}, page, "By b", "", "")
+	code := func(rec *httptest.ResponseRecorder) string {
+		var body struct {
+			Code string `json:"code"`
+		}
+		json.Unmarshal(rec.Body.Bytes(), &body)
+		return fmt.Sprintf("%d %s", rec.Code, body.Code)
+	}
+	if got := code(threadRequest(s, cookieC, "DELETE", "/api/comments/"+byA, "")); got != "403 comment_delete_forbidden" {
+		t.Fatal("another member deleting a's comment:", got)
+	}
+	if got := code(threadRequest(s, cookieOut, "DELETE", "/api/comments/"+byA, "")); got != "404 comment_not_found" {
+		t.Fatal("an outsider deleting:", got)
+	}
+	if got := code(threadRequest(s, cookieOut, "POST", "/api/comments/"+byA+"/resolve", `{"resolved":true}`)); got != "404 comment_not_found" {
+		t.Fatal("an outsider resolving:", got)
+	}
+	s.db.Exec(`UPDATE workspace_members SET role='viewer' WHERE workspace_id=? AND user_id=?`, ws, b)
+	if got := code(threadRequest(s, cookieB, "DELETE", "/api/comments/"+byB, "")); got != "403 comment_forbidden" {
+		t.Fatal("an author who became a viewer deleting over REST:", got)
+	}
+	if got := code(threadRequest(s, cookieB, "POST", "/api/comments/"+byA+"/resolve", `{"resolved":true}`)); got != "403 comment_forbidden" {
+		t.Fatal("a viewer resolving:", got)
+	}
+	if got := code(threadRequest(s, cookieA, "DELETE", "/api/comments/"+byB, "")); got != "200 " {
+		t.Fatal("the workspace's admin deleting another's comment:", got)
 	}
 }
 

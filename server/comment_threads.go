@@ -150,12 +150,23 @@ func (s *Server) createThreadComment(u *user, pageID string, in commentInput) (s
 	// Validate the target again under the write transaction, after recipient
 	// permission checks have released the server's sole database connection.
 	if in.ReplyToID != "" {
-		var n int
-		if err := tx.QueryRow(`SELECT COUNT(*) FROM comments target JOIN comments root ON root.id=? WHERE target.id=? AND target.page_id=? AND target.deleted_at IS NULL AND root.resolved_at IS NULL`, threadID, in.ReplyToID, pageID).Scan(&n); err != nil {
+		// Two things can have changed meanwhile, and they need different
+		// answers: the comment being answered was deleted, or the thread was
+		// resolved. One message for both told people to reopen a thread that
+		// was open.
+		var target, root, open int
+		if err := tx.QueryRow(`SELECT
+			(SELECT COUNT(*) FROM comments WHERE id=? AND page_id=? AND deleted_at IS NULL),
+			(SELECT COUNT(*) FROM comments WHERE id=?),
+			(SELECT COUNT(*) FROM comments WHERE id=? AND resolved_at IS NULL)`,
+			in.ReplyToID, pageID, threadID, threadID).Scan(&target, &root, &open); err != nil {
 			return "", err
 		}
-		if n == 0 {
-			return "", &commentError{409, "comment_thread_changed", "The thread changed. Reopen it before replying."}
+		if target == 0 || root == 0 {
+			return "", &commentError{404, "comment_not_found", "Comment not found"}
+		}
+		if open == 0 {
+			return "", &commentError{409, "comment_thread_resolved", "Reopen this thread before replying. Your draft is preserved."}
 		}
 	}
 	id, created := newID(), nowFixed()
@@ -335,19 +346,52 @@ type replyNotification struct {
 	ActorColor    string `json:"actorColor"`
 	ActorAvatar   string `json:"actorAvatar"`
 	// Set when the reply came through an agent, as the comment panel marks it.
-	Agent      string  `json:"agent"`
-	AgentLabel string  `json:"agentLabel"`
-	Preview    string  `json:"preview"`
-	CreatedAt  string  `json:"createdAt"`
-	ReadAt     *string `json:"readAt"`
+	Agent      string `json:"agent"`
+	AgentLabel string `json:"agentLabel"`
+	// Whether the reply answered the recipient's own comment. The one who
+	// started a thread hears of every reply in it, most of them to others.
+	ToYou     bool    `json:"toYou"`
+	Preview   string  `json:"preview"`
+	CreatedAt string  `json:"createdAt"`
+	ReadAt    *string `json:"readAt"`
 }
 
 // Read notifications expire; unread notifications remain until acknowledged.
+// tsFixed, like read_at itself: with RFC3339Nano the cutoff loses its trailing
+// zeroes, and in SQL's string order ".1Z" then sorts before ".100000000Z".
 func notificationReadCutoff() string {
-	return time.Now().UTC().AddDate(0, 0, -30).Format(time.RFC3339Nano)
+	return time.Now().UTC().AddDate(0, 0, -30).Format(tsFixed)
 }
 func (s *Server) pruneReadNotifications() {
 	s.db.Exec(`DELETE FROM notifications WHERE read_at < ?`, notificationReadCutoff())
+	s.pruneUnreachableNotifications()
+}
+
+// pruneUnreachableNotifications drops unread notifications about pages their
+// recipient can no longer open. Nobody can read or acknowledge those, so they
+// stayed forever, and every badge refresh checked each of their pages again:
+// someone who left a busy workspace paid for it on every change, indefinitely.
+// canRead, not canReadReq: this is about the person, not about a key they hold.
+func (s *Server) pruneUnreachableNotifications() {
+	rows, err := s.db.Query(`SELECT DISTINCT recipient_id, page_id FROM notifications WHERE read_at IS NULL`)
+	if err != nil {
+		return
+	}
+	type target struct{ user, page string }
+	targets := []target{}
+	for rows.Next() {
+		var t target
+		if rows.Scan(&t.user, &t.page) == nil {
+			targets = append(targets, t)
+		}
+	}
+	rows.Close()
+	// Drained first: canRead queries, and there is one connection.
+	for _, t := range targets {
+		if !s.canRead(t.user, t.page) {
+			s.db.Exec(`DELETE FROM notifications WHERE recipient_id=? AND page_id=? AND read_at IS NULL`, t.user, t.page)
+		}
+	}
 }
 
 const notificationFrom = ` FROM notifications n JOIN comments c ON c.id=n.comment_id JOIN pages p ON p.id=n.page_id
@@ -395,7 +439,8 @@ func (s *Server) visibleNotifications(r *http.Request, before int64, onlyUnread 
 	visible := []replyNotification{}
 	access := map[string]bool{}
 	for {
-		query := `SELECT n.id,n.kind,n.page_id,p.title,w.name,c.id,c.thread_id,c.author_name,COALESCE(u.color,''),COALESCE(u.avatar,''),c.agent,c.agent_label,substr(c.body,1,180),n.created_at,n.read_at
+		query := `SELECT n.id,n.kind,n.page_id,p.title,w.name,c.id,c.thread_id,c.author_name,COALESCE(u.color,''),COALESCE(u.avatar,''),c.agent,c.agent_label,
+           COALESCE((SELECT t.author_id FROM comments t WHERE t.id=c.reply_to_id),'')=n.recipient_id,substr(c.body,1,180),n.created_at,n.read_at
          FROM notifications n JOIN comments c ON c.id=n.comment_id JOIN pages p ON p.id=n.page_id JOIN workspaces w ON w.id=p.workspace_id LEFT JOIN users u ON u.id=c.author_id
          WHERE n.recipient_id=? AND n.kind='comment_reply' AND c.deleted_at IS NULL AND p.trashed_at IS NULL AND (n.read_at IS NULL OR n.read_at>=?)`
 		args := []any{requestUser(r).ID, notificationReadCutoff()}
@@ -413,7 +458,7 @@ func (s *Server) visibleNotifications(r *http.Request, before int64, onlyUnread 
 		batch := []replyNotification{}
 		for rows.Next() {
 			var n replyNotification
-			if err := rows.Scan(&n.ID, &n.Kind, &n.PageID, &n.PageTitle, &n.WorkspaceName, &n.CommentID, &n.ThreadID, &n.ActorName, &n.ActorColor, &n.ActorAvatar, &n.Agent, &n.AgentLabel, &n.Preview, &n.CreatedAt, &n.ReadAt); err != nil {
+			if err := rows.Scan(&n.ID, &n.Kind, &n.PageID, &n.PageTitle, &n.WorkspaceName, &n.CommentID, &n.ThreadID, &n.ActorName, &n.ActorColor, &n.ActorAvatar, &n.Agent, &n.AgentLabel, &n.ToYou, &n.Preview, &n.CreatedAt, &n.ReadAt); err != nil {
 				rows.Close()
 				return nil, err
 			}

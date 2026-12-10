@@ -460,6 +460,8 @@ export interface ReplyNotification {
   /** Set when the reply came through an agent, as in the comment panel. */
   agent: string;
   agentLabel: string;
+  /** The reply answered your own comment, not someone else's in your thread. */
+  toYou: boolean;
   preview: string;
   createdAt: string;
   readAt: string | null;

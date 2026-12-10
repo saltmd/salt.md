@@ -35,7 +35,7 @@ export function serverMessage(code: string, fallback: string, data?: ErrorData):
     case 'comment_reply_block': return t("Replies use the original comment's block.");
     case 'comment_not_found': return t("Comment not found");
     case 'comment_thread_resolved': return t("Reopen this thread before replying. Your draft is preserved.");
-    case 'comment_thread_changed': return t("The thread changed. Reopen it before replying.");
+    case 'comment_delete_forbidden': return t("Only its author or an admin of the workspace can delete this comment.");
     case 'comment_page_changed': return t("The page changed. Reload it before commenting.");
     case 'comment_invalid_json': return t("Invalid comment request");
     case 'inbox_load_failed': return t("Could not load the inbox");

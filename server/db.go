@@ -371,6 +371,10 @@ func openDB(path string) (*sql.DB, error) {
 	}
 	if _, err := db.Exec(`
         CREATE INDEX IF NOT EXISTS idx_comment_thread ON comments(thread_id, created_at);
+        -- "Does anything still answer this comment?" is asked inside the write
+        -- transaction of every delete; without this it read the whole table.
+        -- Not partial: a reply_to_id = ? with a bound value cannot use one.
+        CREATE INDEX IF NOT EXISTS idx_comment_reply ON comments(reply_to_id);
         CREATE UNIQUE INDEX IF NOT EXISTS idx_comment_request ON comments(author_id, request_id) WHERE request_id <> '';
     `); err != nil {
 		return nil, fmt.Errorf("migrate reply indexes: %w", err)
