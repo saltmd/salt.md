@@ -239,7 +239,8 @@ await withFixture(async ({ page, context, api, base, workspace }) => {
     await page.unroute(`**/api/pages/${doc.id}/comments`);
     await page.locator('.cp-body').filter({ hasText: backText }).waitFor();
     await eventually(async () => (await page.locator('.cp-compose textarea').inputValue()) === '');
-    // An author who becomes a viewer keeps Delete on their own comment.
+    // An author who becomes a viewer keeps the comment but no longer deletes
+    // it: deleting is writing, in the browser as through an agent.
     const members = await api('GET', `/api/workspaces/${workspace.id}/members`);
     const colleague = (members.members ?? members).find((m) => m.email === 'colleague@example.test');
     await api('PATCH', `/api/workspaces/${workspace.id}/members/${colleague.id ?? colleague.userId}`, { role: 'viewer' });
@@ -251,7 +252,8 @@ await withFixture(async ({ page, context, api, base, workspace }) => {
     const own = viewer.locator('.cp-item').filter({ hasText: 'Please add two more clips.' }).first();
     await own.waitFor();
     assert.equal(await viewer.locator('.cp-compose textarea').count(), 0, 'a viewer does not compose');
-    assert.equal(await own.getByTitle('Delete', { exact: true }).count(), 1, 'the author keeps Delete');
+    assert.equal(await viewer.locator('.cp-item').getByTitle('Copy link', { exact: true }).count() > 0, true, 'the comment actions are shown');
+    assert.equal(await own.getByTitle('Delete', { exact: true }).count(), 0, 'a viewer does not delete, not even their own comment');
     await viewer.close();
     await api('PATCH', `/api/workspaces/${workspace.id}/members/${colleague.id ?? colleague.userId}`, { role: 'member' });
     assert.equal(errors.length, 0, errors.join('\n'));

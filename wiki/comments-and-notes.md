@@ -138,14 +138,16 @@ read them but do not see compose or mutation controls.
 ### Deleting
 
 The panel shows a delete button (a bin, tooltip **Delete**) only on your **own**
-comments. Deletion asks for confirmation and erases the message text. If replies
+comments, and only while you may write to the page. Deletion asks for
+confirmation and erases the message text. If replies
 depend on it, **Deleted comment** remains as a structural placeholder until the
 last reply under it is deleted too. Printing and the downloaded HTML leave
 deleted messages out and print replies beneath their thread. Other
 authors' replies are preserved, and alerts for the deleted message are removed.
-Deleting takes the comment's author or an admin of the page's workspace, plus
-current access to the page, over REST and MCP alike; over MCP the credential
-must also be allowed to write to the page.
+Deleting takes the comment's author or an admin of the page's workspace, who
+may write to the page, over REST and MCP alike: deleting is writing, so an
+author who has become a viewer keeps their comments as they are. A key or an
+agent also needs a credential that may write to the page.
 
 ### When something fails
 

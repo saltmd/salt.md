@@ -519,7 +519,7 @@ archive is lossless and can be imported back.
 | --- | --- |
 | `GET`/`POST /api/pages/{id}/comments` | read and write comments |
 | `POST /api/comments/{id}/resolve` | mark resolved or unresolved (`{"resolved":true}`) |
-| `DELETE /api/comments/{id}` | the author or a workspace admin |
+| `DELETE /api/comments/{id}` | the author or a workspace admin, with write access to the page |
 | `GET /api/comment-counts?workspaceId={id}` | open threads per page, in one call |
 | `GET /api/notifications` | personal reply inbox; `unread=1` and `before` cursor are optional; `summary=1` returns only `unreadCount` and `through` |
 | `POST /api/notifications/read` | set one notification’s `id`/`read` (with `commentId`, only if it is about that comment), or mark existing items read with `through` |

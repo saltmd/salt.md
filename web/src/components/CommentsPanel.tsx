@@ -135,9 +135,10 @@ export default function CommentsPanel({ pageId, myUserId, canWrite, open, onClos
       <div className="cp-actions">
         {canWrite && !root.resolvedAt && !c.deletedAt && <button type="button" className="cp-act cp-reply-action" disabled={busy} onClick={() => void reply(c)}><Reply size={13} />{t('Reply')}</button>}
         <button type="button" className="cp-act" title={t('Copy link')} onClick={() => void copyLink(c)}><Link2 size={13} /></button>
-        {/* An author may delete their own comment even after becoming a
-            viewer: the server allows it, so the button follows authorship. */}
-        {c.authorId === myUserId && !c.deletedAt && <button type="button" className="cp-act danger" title={t('Delete')} onClick={() => void remove(c)}><Trash2 size={13} /></button>}
+        {/* The button follows what the server allows: the author, while they
+            may write here. Deleting is writing, in the browser as through an
+            agent, so an author who has become a viewer keeps the comment. */}
+        {canWrite && c.authorId === myUserId && !c.deletedAt && <button type="button" className="cp-act danger" title={t('Delete')} onClick={() => void remove(c)}><Trash2 size={13} /></button>}
       </div>
     </article>;
   };
