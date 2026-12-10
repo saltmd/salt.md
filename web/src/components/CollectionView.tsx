@@ -582,6 +582,13 @@ export default function CollectionView({ collectionId, pages, tagColors, onNavig
     const prop = schema.find((p) => p.id === propId);
     const multiple = prop?.type === 'multiselect' || prop?.type === 'relation';
     const value = multiple ? (optId === UNSET ? [] : [optId]) : (optId === UNSET ? '' : optId);
+    // On screen at once. The save waits its turn in the undo queue, and a card
+    // that moved only when its save came up lagged behind every save before it
+    // (two seconds behind a slow one). setRowProp paints again when the save
+    // runs, which puts back a move that an undo's reload has painted over.
+    setRows((prev) =>
+      prev.map((r) => (r.id === rowId ? { ...r, props: { ...r.props, [propId]: value } } : r)),
+    );
     boardUndo.move(() => setRowProp(rowId, propId, value));
   };
 

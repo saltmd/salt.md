@@ -381,6 +381,25 @@ await withFixture(async ({ page, api, base, workspace, path, schema }) => {
   await page.keyboard.press(undoKey);
   await expectStatus('done');
 
+  // A move is on screen at once, even while an earlier save is still out. It
+  // used to wait for its turn in the undo queue and lag behind a slow save.
+  await reset('todo');
+  let letSavesGo = () => {};
+  const savesHeld = new Promise((resolve) => { letSavesGo = resolve; });
+  const holdSaves = async (route) => {
+    if (route.request().method() === 'PATCH') await savesHeld;
+    await route.continue();
+  };
+  await page.route(`**${rowPath}`, holdSaves);
+  await drag('todo', 'done');
+  await cardIn('done').waitFor();
+  await drag('done', 'third');
+  await cardIn('third').waitFor({ timeout: 1000 });
+  letSavesGo();
+  await expectStatus('third');
+  await page.unroute(`**${rowPath}`, holdSaves);
+  await reset('done');
+
   // Navigating away and back creates a fresh collection session. Exercise
   // physical Ctrl+Z as well as the host's normal modifier.
   await openBoard();
