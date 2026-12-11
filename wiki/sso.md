@@ -1,16 +1,17 @@
 # Single sign-on
 
-salt.md can hand sign-in to **Google** or **Microsoft**. People then press a
+salt.md can hand sign-in to **Google**, **Microsoft** or
+[your own OpenID Connect provider](#your-own-openid-connect-provider). People then press a
 button on the sign-in screen instead of remembering another password, and you
 stop keeping a second set of credentials. This page is for whoever sets that up:
 the exact fields, the address to register with the provider, how an account is
 matched or created, how long a sign-in lasts, and every error the flow can
 produce.
 
-Two providers, and only two. There is no generic OpenID Connect field, no SAML,
-and no way to point salt.md at a different identity provider. Setting it up is
-the instance owner's job (every admin sees the values) and takes two values per
-provider, plus an optional third for Microsoft.
+Besides those two, one OpenID Connect provider per instance; there is no SAML.
+Setting them up is the instance owner's job (every admin sees the values): two
+values for Google, an optional third for Microsoft, and an issuer URL besides
+for your own provider.
 
 ## What it does, and what it does not
 
@@ -415,8 +416,8 @@ out of the address bar, so a reload does not show it again.
 | *This address cannot create an account here.* | no account, and either the registration policy refuses or the account could not be written. The reason is in the brackets: *…registration here is by invitation* and *…may not register here* are the policy, *the account could not be created* is a database problem for the server log |
 | *The session could not be created.* | the sign-in worked and writing the session did not: a database problem, one for the server log |
 
-A link naming a provider that does not exist (anything but `google` and
-`microsoft`) does not come back to the sign-in screen at all: it answers 404
+A link naming a provider that does not exist (anything but `google`,
+`microsoft` and `oidc`) does not come back to the sign-in screen at all: it answers 404
 with the JSON body `{"error":"unknown provider"}`.
 
 **None of this is written to the audit log.** Sign-ins are not recorded there,
@@ -471,6 +472,42 @@ the owner has to give those people a password with `PATCH /api/users/{id}`;
 there is no field for it anywhere in the interface. The alternative is deleting
 the account and creating it again with **+ User**, which takes the person's
 personal space with it.
+
+## Your own OpenID Connect provider
+
+For Pocket ID, Keycloak, Authentik or any other OpenID Connect provider you
+already run. One per instance, in the **OpenID Connect** card under the other
+two: a **Provider name** for the button (*Sign in with* followed by it, or
+*OpenID Connect* when left empty), the
+**Issuer URL** exactly as the provider's discovery document states it (HTTPS
+only), the **Client ID** and **Client secret**. Register
+`/api/oauth/oidc/callback` on your instance's address as the redirect URI of a
+confidential client. salt.md sends the secret in the token request
+(`client_secret_post`).
+
+- **Only the owner sets it up.** Whoever configures the provider vouches for
+  every address it sends, so an admin who could set one up could sign in as
+  anybody.
+- **People are known by issuer and subject**, from their first sign-in on. A
+  changed address at the provider still opens the same account.
+- **A first sign-in needs a confirmed address.** The ID token has to carry
+  `email` and `email_verified: true`.
+- **An existing account is linked only with Link existing accounts by verified
+  email** on, and only when its own address is confirmed here. Otherwise the
+  person keeps signing in with their password. No other subject can take over
+  an account once it is linked.
+- **New accounts follow the registration policy**, as above.
+- **A new issuer or client ID** drops the stored secret and turns linking off:
+  enter the secret again, and tick linking again in a second save.
+- **It does not ask for a two-factor code.** salt.md's own two-factor code is
+  not asked on this route, so the provider has to carry the second factor.
+  Require it there.
+- **If the provider cannot be reached**, the button answers *Sign-in failed.*
+  for a minute before salt.md asks the provider again. The reason is in the
+  server log, on a line starting `oidc: discovery`.
+- **Private addresses are refused**, as for the URL importer. For a provider
+  inside your network, list its host names in `SALT_OIDC_PRIVATE_HOSTS`
+  (comma-separated) and restart.
 
 ## Related
 

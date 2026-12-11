@@ -38,7 +38,7 @@ export default function Login({ onSuccess }: { onSuccess: (user: User) => void }
   const [busy, setBusy] = useState(false);
   const [signupOpen, setSignupOpen] = useState(false);
   const [instanceName, setInstanceName] = useState('');
-  const [oauth, setOauth] = useState<{ google: boolean; microsoft: boolean }>({ google: false, microsoft: false });
+  const [oauth, setOauth] = useState({ google: false, microsoft: false, oidc: '' });
 
   useEffect(() => {
     void api
@@ -47,7 +47,7 @@ export default function Login({ onSuccess }: { onSuccess: (user: User) => void }
         setSignupOpen(p.mode === 'open' || p.mode === 'domain');
         setInstanceName(p.instanceName || '');
         if (p.instanceName) document.title = p.instanceName;
-        setOauth({ google: p.oauthGoogle, microsoft: p.oauthMicrosoft });
+        setOauth({ google: p.oauthGoogle, microsoft: p.oauthMicrosoft, oidc: p.oidcName });
       })
       .catch(() => {});
     // Surface an error handed back by an aborted OAuth redirect. The server
@@ -155,7 +155,7 @@ export default function Login({ onSuccess }: { onSuccess: (user: User) => void }
         <button className="btn primary" type="submit" disabled={busy}>
           {mode === 'signup' ? t('Create account') : t('Sign in')}
         </button>
-        {(oauth.google || oauth.microsoft) && (
+        {(oauth.google || oauth.microsoft || oauth.oidc) && (
           <>
             <div className="login-divider"><span>{t('or')}</span></div>
             {oauth.google && (
@@ -178,6 +178,11 @@ export default function Login({ onSuccess }: { onSuccess: (user: User) => void }
                   <rect x="12" y="12" width="10" height="10" fill="#FFBA08" />
                 </svg>
                 {t('Sign in with Microsoft')}
+              </a>
+            )}
+            {oauth.oidc && (
+              <a className="btn oauth-btn" href={'/api/oauth/oidc/start' + oauthNextParam()}>
+                {t('Sign in with {provider}', { provider: oauth.oidc })}
               </a>
             )}
           </>

@@ -15,6 +15,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/coreos/go-oidc/v3/oidc"
 )
 
 type Server struct {
@@ -61,6 +63,14 @@ type Server struct {
 	graphTok        graphTokenCache
 	groupSyncKick   chan struct{}
 	groupSyncLooked map[string]time.Time
+	// The owner's OpenID Connect provider (oidc.go): its discovery, cached per
+	// issuer, and a client tests can replace.
+	oidcMu     sync.Mutex
+	oidcProv   *oidc.Provider
+	oidcIssuer string
+	oidcFailed time.Time
+	oidcOnce   sync.Once
+	oidcHTTP   *http.Client
 }
 
 // Close stops background maintenance and releases the database. Call on

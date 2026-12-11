@@ -84,7 +84,7 @@ export function AdminSettingsModal({ onClose, isOwner = false }: { onClose: () =
   const [pa, setPa] = useState<Awaited<ReturnType<typeof api.publicAccess>> | null>(null);
   const [tunnelToken, setTunnelToken] = useState('');
   const [tunnelBusy, setTunnelBusy] = useState(false);
-  const [oauthSet, setOauthSet] = useState({ google: false, ms: false });
+  const [oauthSet, setOauthSet] = useState({ google: false, ms: false, oidc: false });
   const [mail, setMail] = useState({ provider: '', address: '' });
   const [mailBusy, setMailBusy] = useState(false);
 
@@ -113,6 +113,11 @@ export function AdminSettingsModal({ onClose, isOwner = false }: { onClose: () =
           msClientId: v.msClientId,
           msClientSecret: '',
           msTenant: v.msTenant ?? '',
+          oidcName: v.oidcName,
+          oidcIssuer: v.oidcIssuer,
+          oidcClientId: v.oidcClientId,
+          oidcClientSecret: '',
+          oidcLink: v.oidcLink ? '1' : '',
         });
         setTrustProxy(v.trustProxy);
         setPdf({
@@ -124,7 +129,7 @@ export function AdminSettingsModal({ onClose, isOwner = false }: { onClose: () =
         setCreatePersonalWs(v.createPersonalWorkspaces !== false);
         setAgentAddr({ on: v.agentAddressesOn, list: v.agentAddresses, anthropic: v.anthropicAddresses });
         setHttpsEnabled(v.httpsEnabled);
-        setOauthSet({ google: v.googleSecretSet, ms: v.msSecretSet });
+        setOauthSet({ google: v.googleSecretSet, ms: v.msSecretSet, oidc: v.oidcSecretSet });
         setMail({ provider: v.mailProvider, address: v.mailAddress });
         setPassSet(v.smtpPassSet);
         setLoaded(true);
@@ -251,6 +256,11 @@ export function AdminSettingsModal({ onClose, isOwner = false }: { onClose: () =
         msClientId: s.msClientId,
         msClientSecret: s.msClientSecret,
         msTenant: s.msTenant,
+        oidcName: s.oidcName,
+        oidcIssuer: s.oidcIssuer,
+        oidcClientId: s.oidcClientId,
+        oidcClientSecret: s.oidcClientSecret,
+        oidcLink: s.oidcLink === '1',
       });
       toast(t('Settings saved'));
       onClose();
@@ -434,6 +444,8 @@ ingress:
                           <input className="prop-input" readOnly value={base + '/api/oauth/google/callback'} onFocus={(e) => e.currentTarget.select()} />
                           <label>Microsoft</label>
                           <input className="prop-input" readOnly value={base + '/api/oauth/microsoft/callback'} onFocus={(e) => e.currentTarget.select()} />
+                          <label>{t('OpenID Connect')}</label>
+                          <input className="prop-input" readOnly value={base + '/api/oauth/oidc/callback'} onFocus={(e) => e.currentTarget.select()} />
                           {insecure && (
                             <p className="dialog-hint settings-hint pa-warn">
                               {t(
@@ -483,6 +495,24 @@ ingress:
                           'Needed when the app registration accepts accounts from your own organisation only (single tenant), and useful to keep accounts from other organisations out of the sign-in. Enter the directory (tenant) ID or a verified domain. Empty (default): any organisation and personal accounts.',
                         )}
                       </p>
+                    </div>
+                    <div className="pa-card">
+                      <strong>{t('OpenID Connect')}</strong>
+                      <p className="dialog-hint settings-hint">
+                        {t('Your own provider, such as Pocket ID, Keycloak or Authentik: a confidential client with the redirect URI above.')}
+                      </p>
+                      <label>{t('Provider name')}</label>
+                      <input className="prop-input" value={s.oidcName} onChange={(e) => set('oidcName', e.target.value)} />
+                      <label>{t('Issuer URL')}</label>
+                      <input className="prop-input" placeholder="https://id.example.com" value={s.oidcIssuer} onChange={(e) => set('oidcIssuer', e.target.value)} />
+                      <label>{t('Client ID')}</label>
+                      <input className="prop-input" value={s.oidcClientId} onChange={(e) => set('oidcClientId', e.target.value)} />
+                      <label>{t('Client secret')}</label>
+                      <input className="prop-input" type="password" placeholder={oauthSet.oidc ? t('•••••• (stored)') : ''} value={s.oidcClientSecret} onChange={(e) => set('oidcClientSecret', e.target.value)} />
+                      <label className="check-label">
+                        <input type="checkbox" checked={s.oidcLink === '1'} onChange={(e) => set('oidcLink', e.target.checked ? '1' : '')} />
+                        {t('Link existing accounts by verified email')}
+                      </label>
                     </div>
 
                     <h3>{t('Agent keys')}</h3>

@@ -259,12 +259,20 @@ export function serverMessage(code: string, fallback: string, data?: ErrorData):
       return t(
         'This account is linked to a Microsoft account of another organisation. Sign in with that one, or ask the owner of this instance.',
       );
+    case 'oidc_email_unverified':
+      return t('The provider must confirm your email address before it can sign you in here the first time.');
+    case 'oidc_not_linked':
+      return t(
+        'An account with this address exists, but it is not linked to this provider. Sign in with your password, or ask the owner of this instance.',
+      );
     // Not a sign-in error but the settings dialog's, kept beside the others
     // about the same tenant.
     case 'oauth_tenant_invalid':
       return t(
         'The Microsoft tenant must be a directory (tenant) ID or a verified domain name, such as contoso.onmicrosoft.com.',
       );
+    case 'oidc_issuer_invalid':
+      return t('The issuer must be an HTTPS address.');
 
     // ---- connecting a mailbox for sending ----
     case 'mail_oauth_cancelled':

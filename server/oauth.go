@@ -124,6 +124,8 @@ func (s *Server) oauthClient(p string) (id, secret string) {
 		return s.setting("oauth_google_id", ""), s.setting("oauth_google_secret", "")
 	case "microsoft":
 		return s.setting("oauth_ms_id", ""), s.setting("oauth_ms_secret", "")
+	case "oidc":
+		return s.setting(settingOIDCID, ""), s.setting(settingOIDCSecret, "")
 	}
 	return "", ""
 }
@@ -148,6 +150,8 @@ type oauthTx struct {
 	// again on the way out, because a value that survived a round trip through
 	// somebody else's service is not trusted just because we sent it.
 	Next string `json:"n,omitempty"`
+	// OpenID Connect only: the nonce the ID token has to carry back (oidc.go).
+	Nonce string `json:"o,omitempty"`
 }
 
 // safeNext accepts only a same-origin PATH. Anything else — an absolute URL, a
@@ -201,14 +205,19 @@ func loginErrorRedirect(w http.ResponseWriter, r *http.Request, code, msg string
 
 func (s *Server) handleOAuthStart(w http.ResponseWriter, r *http.Request) {
 	pname := r.PathValue("provider")
-	prov, ok := s.oauthEndpoints(pname)
+	prov, ok := s.signInEndpoints(pname)
 	if !ok {
 		httpError(w, 404, "unknown provider")
 		return
 	}
 	clientID, clientSecret := s.oauthClient(pname)
-	if clientID == "" || clientSecret == "" {
+	if clientID == "" || clientSecret == "" || (pname == "oidc" && s.oidcName() == "") {
 		loginErrorRedirect(w, r, "oauth_not_configured", "This sign-in method is not configured.")
+		return
+	}
+	if prov.authURL == "" {
+		// The owner's provider could not be reached for its discovery document.
+		loginErrorRedirect(w, r, "oauth_failed", "Sign-in failed.", "provider unreachable")
 		return
 	}
 
@@ -228,10 +237,15 @@ func (s *Server) handleOAuthStart(w http.ResponseWriter, r *http.Request) {
 	sum := sha256.Sum256([]byte(verifier))
 	challenge := b64url(sum[:])
 
+	var nonce string
+	if pname == "oidc" {
+		nonce = randB64(16)
+	}
 	tx, _ := json.Marshal(oauthTx{
 		Provider: pname, State: state, Verifier: verifier,
-		Exp:  time.Now().Add(10 * time.Minute).Unix(),
-		Next: safeNext(r.URL.Query().Get("next")),
+		Exp:   time.Now().Add(10 * time.Minute).Unix(),
+		Next:  safeNext(r.URL.Query().Get("next")),
+		Nonce: nonce,
 	})
 	http.SetCookie(w, &http.Cookie{
 		Name:     oauthCookie,
@@ -251,6 +265,9 @@ func (s *Server) handleOAuthStart(w http.ResponseWriter, r *http.Request) {
 	q.Set("state", state)
 	q.Set("code_challenge", challenge)
 	q.Set("code_challenge_method", "S256")
+	if nonce != "" {
+		q.Set("nonce", nonce)
+	}
 	for k, vs := range prov.extraAuth {
 		for _, v := range vs {
 			q.Set(k, v)
@@ -261,7 +278,7 @@ func (s *Server) handleOAuthStart(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handleOAuthCallback(w http.ResponseWriter, r *http.Request) {
 	pname := r.PathValue("provider")
-	prov, ok := s.oauthEndpoints(pname)
+	prov, ok := s.signInEndpoints(pname)
 	if !ok {
 		httpError(w, 404, "unknown provider")
 		return
@@ -304,6 +321,9 @@ func (s *Server) handleOAuthCallback(w http.ResponseWriter, r *http.Request) {
 	form.Set("code_verifier", tx.Verifier)
 
 	client := &http.Client{Timeout: 15 * time.Second}
+	if pname == "oidc" {
+		client = s.oidcHTTPClient()
+	}
 	resp, err := client.PostForm(prov.tokenURL, form)
 	if err != nil {
 		loginErrorRedirect(w, r, "oauth_token_exchange", "Token exchange failed.")
@@ -333,6 +353,13 @@ func (s *Server) handleOAuthCallback(w http.ResponseWriter, r *http.Request) {
 	if pname != "microsoft" {
 		tid, oid = "", ""
 	}
+	var sub string
+	if pname == "oidc" {
+		if sub, email, name, verified, err = s.verifyOIDC(r.Context(), tok.IDToken, tx.Nonce); err != nil {
+			loginErrorRedirect(w, r, "oauth_failed", "Sign-in failed.", err.Error())
+			return
+		}
+	}
 	if pname == "microsoft" && !s.msTenantAdmits(tid) {
 		loginErrorRedirect(w, r, "oauth_wrong_tenant", "This Microsoft account belongs to a different organisation than the one this instance is set up for.")
 		return
@@ -341,7 +368,9 @@ func (s *Server) handleOAuthCallback(w http.ResponseWriter, r *http.Request) {
 		email, name = s.fetchUserinfo(prov.userinfoURL, tok.AccessToken, name)
 	}
 	email = strings.ToLower(strings.TrimSpace(email))
-	if email == "" {
+	// A known OIDC subject needs no address (oidcAccount); a new one is refused
+	// there without a confirmed one.
+	if email == "" && pname != "oidc" {
 		loginErrorRedirect(w, r, "oauth_no_email", "The provider did not supply an email address.")
 		return
 	}
@@ -372,6 +401,14 @@ func (s *Server) handleOAuthCallback(w http.ResponseWriter, r *http.Request) {
 	// renamed in the directory, it would otherwise arrive as a stranger and,
 	// with the group sync on, be given a second account.
 	uid, disabled, disabledBy, byOID := s.oauthAccount(email, tid, oid)
+	knownSub := false
+	if pname == "oidc" {
+		var code string
+		if uid, disabled, disabledBy, knownSub, code = s.oidcAccount(sub, uid, verified); code != "" {
+			loginErrorRedirect(w, r, code, oidcErrors[code])
+			return
+		}
+	}
 	if pname == "microsoft" && !byOID {
 		// Everything below stands on the address, so it has to be the account's
 		// own. When Microsoft says it is not (the organisation set it in a
@@ -449,6 +486,10 @@ func (s *Server) handleOAuthCallback(w http.ResponseWriter, r *http.Request) {
 	}
 	if oid != "" {
 		s.linkMicrosoftAccount(uid, tid, oid)
+	}
+	if pname == "oidc" && !knownSub && s.linkOIDCAccount(uid, sub) != nil {
+		loginErrorRedirect(w, r, "oidc_not_linked", oidcErrors["oidc_not_linked"])
+		return
 	}
 	if syncDir != "" && groupErr == nil {
 		s.groupSyncSignIn(uid, memberOf)
