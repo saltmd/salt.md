@@ -35,7 +35,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: macos-14        # Apple silicon; builds both arches
+          # Apple silicon; builds both arches. GitHub retired macos-14 in 2026,
+          # which is why the steps below ask runner.os rather than this label.
+          - os: macos-15
             name: macOS
             args: --mac dmg --arm64 --x64
           - os: ubuntu-latest
@@ -68,7 +70,7 @@ jobs:
       # a fork, and this repository before the certificate existed, must still
       # be able to build the thing.
       - name: Import the signing certificate
-        if: matrix.os == 'macos-14' && env.CERT != ''
+        if: runner.os == 'macOS' && env.CERT != ''
         env:
           CERT: ${{ secrets.APPLE_CERTIFICATE_P12 }}
           CERT_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
@@ -96,7 +98,7 @@ jobs:
       # once and cannot be downloaded again — it lives in the secret store and
       # is written to a file here because notarytool takes a path, not a value.
       - name: Place the notarisation key
-        if: matrix.os == 'macos-14' && env.KEY != ''
+        if: runner.os == 'macOS' && env.KEY != ''
         env:
           KEY: ${{ secrets.APPLE_API_KEY_P8 }}
         run: |
@@ -123,7 +125,7 @@ jobs:
       # notarising, and stapling after: any signature applied later invalidates
       # the ticket.
       - name: Notarise the disk images too
-        if: matrix.os == 'macos-14' && env.KEY_ID != ''
+        if: runner.os == 'macOS' && env.KEY_ID != ''
         env:
           KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
           ISSUER: ${{ secrets.APPLE_API_ISSUER }}
@@ -141,7 +143,7 @@ jobs:
       # will ask, and the job should fail here rather than ship a .dmg that
       # opens on nobody's machine but ours.
       - name: Check the signature
-        if: matrix.os == 'macos-14'
+        if: runner.os == 'macOS'
         run: |
           APP=$(ls -d dist/mac*/*.app | head -1)
           codesign --verify --deep --strict --verbose=2 "$APP"
@@ -185,6 +187,9 @@ jobs:
           # they click "latest". It also must not sit above the server release,
           # which is the download people actually come for.
           prerelease: ${{ contains(github.ref_name, '-beta') || contains(github.ref_name, '-rc') }}
+          # And never "latest", beta or not: install.sh and the website read the
+          # latest release and expect the server's binaries there.
+          make_latest: false
           body: |
             The salt.md desktop app — a window onto a server you run.
 
