@@ -29,7 +29,7 @@
     "productName": "salt.md",
     "files": [
       "src/**/*",
-      "build/icon*.png",
+      "build/icons/512x512.png",
       "!**/*.map"
     ],
     "directories": {
@@ -38,6 +38,16 @@
     },
     "mac": {
       "category": "public.app-category.productivity",
+      "icon": "build/icon.icns",
+      "extendInfo": {
+        "CFBundleIconName": "AppIcon"
+      },
+      "extraResources": [
+        {
+          "from": "build/Assets.car",
+          "to": "Assets.car"
+        }
+      ],
       "target": [
         {
           "target": "dmg",
@@ -53,9 +63,29 @@
       "entitlementsInherit": "build/entitlements.mac.plist"
     },
     "dmg": {
-      "sign": true
+      "sign": true,
+      "icon": "build/icon.icns",
+      "background": "build/background.tiff",
+      "window": {
+        "width": 640,
+        "height": 360
+      },
+      "iconSize": 128,
+      "contents": [
+        {
+          "x": 170,
+          "y": 175
+        },
+        {
+          "x": 470,
+          "y": 175,
+          "type": "link",
+          "path": "/Applications"
+        }
+      ]
     },
     "win": {
+      "icon": "build/icon.ico",
       "target": [
         {
           "target": "nsis",
@@ -66,6 +96,7 @@
       ]
     },
     "linux": {
+      "icon": "build/icons",
       "target": [
         "AppImage",
         "deb"

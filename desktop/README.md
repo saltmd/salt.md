@@ -44,12 +44,33 @@ npm install
 npm run dist:mac     # → dist/salt.md-<version>-arm64.dmg  (also :win, :linux)
 ```
 
-The icon is built from the product logo: `build/icon.svg` is the source,
-`build/icon.png` (1024×1024) is what electron-builder turns into `.icns` and
-`.ico`. The mark on its own is transparent and made of thin strokes — at 32px
-in a dock it would vanish — so it gets a field in the house green and sits at
-about 60% of the tile. macOS icons are not drawn edge to edge, and one that is
-looks bigger than everything beside it.
+## The icon and the disk image
+
+`build/AppIcon.icon` is the icon's one source, an Icon Composer file: the salt
+shaker from the logo as line art on a black tile, silver on top, with colour
+rising softly from below the way the TV app's logo blooms: a light pastel
+first, then muted tones from violet on the left to pink on the right. The tile
+stays black in light mode, as the TV app's does: a porcelain one with fine lines
+on it looked washed out beside Apple's icons. The drawing is vector,
+`Assets/mark.svg`: the logo's own two paths on the 1024 pt canvas, drawn a
+little heavier so they carry at Dock size, with two masks that let the pastel
+and the deep tones take over towards the bottom. The system lays its glass over
+the mark and draws it live on macOS 26 in light, dark, tinted and clear.
+
+```sh
+swift scripts/icons.swift   # needs Xcode 26: ictool and actool read .icon
+```
+
+renders everything else from it: `build/Assets.car` (the live icon, with flat
+images for older macOS), `build/icon.icns`, `build/icon.ico`, `build/icons/`
+for Linux, and the web app's icons in `web/public`, which an iPhone puts on its
+home screen. The output is committed, so building the app needs none of this.
+
+The same script draws `build/background.tiff`, the window a mounted .dmg opens,
+from the positions in the `dmg` block of `package.json`. Finder writes the two
+labels itself, black in light mode and white in dark mode, so the floor they
+stand on is a mid grey that both read on; the script fails if a change to the
+picture breaks that. The mounted disk wears the app icon (`dmg.icon`).
 
 ## Unsigned builds and what they look like
 

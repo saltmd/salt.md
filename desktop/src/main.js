@@ -1,4 +1,4 @@
-const { app, BrowserWindow, shell, Menu, dialog, ipcMain, session, nativeTheme, nativeImage } = require('electron');
+const { app, BrowserWindow, shell, Menu, dialog, ipcMain, session } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
 const { normalizeURL } = require('./serverURL');
@@ -49,19 +49,6 @@ const store = path.join(app.getPath('userData'), 'settings.json');
     /* a missing old profile is the normal case, not a problem */
   }
 })();
-
-// The dock icon follows the system theme.
-//
-// macOS has no dark-mode app icon — what Finder and Launchpad show is fixed at
-// build time, and that stays the light one. The DOCK icon can be set at
-// runtime, though, and the dock is what you actually look at while the app is
-// open. So it swaps, and it swaps live when the system does.
-function applyDockIcon() {
-  if (process.platform !== 'darwin' || !app.dock) return;
-  const file = nativeTheme.shouldUseDarkColors ? 'icon-dark.png' : 'icon.png';
-  const img = nativeImage.createFromPath(path.join(__dirname, '../build', file));
-  if (!img.isEmpty()) app.dock.setIcon(img);
-}
 
 function readSettings() {
   try {
@@ -203,6 +190,10 @@ function createWindow() {
     titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'default',
     backgroundColor: '#191919',
     show: false,
+    // macOS and Windows take the icon from the app bundle and the .exe. Linux
+    // has neither, and an AppImage that was never installed has no desktop
+    // file to take it from either, so the window brings its own.
+    ...(process.platform === 'linux' && { icon: path.join(__dirname, '../build/icons/512x512.png') }),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
@@ -511,8 +502,6 @@ app.whenReady().then(() => {
   session.defaultSession.setPermissionRequestHandler((_wc, _permission, callback) => callback(false));
 
   buildMenu();
-  applyDockIcon();
-  nativeTheme.on('updated', applyDockIcon);
   createWindow();
 
   app.on('activate', () => {
