@@ -317,8 +317,8 @@ been connected. Do that piece of setup in a browser.
   page and is treated as one.
 - **Launching it twice focuses the window you already have** instead of opening
   a second one. On macOS, clicking the dock icon brings a closed window back.
-  The dock icon follows your system's light or dark appearance, and changes with
-  it while the app is open.
+  On macOS 26 the system draws the dock icon itself, in the icon style chosen
+  under System Settings, Appearance: default, dark, clear or tinted.
 - **The app does not announce itself as Electron.** It removes that token from
   what it tells websites it is. Identity providers refuse a sign-in page to
   anything that says Electron, and this window is a visible one with no script
