@@ -154,6 +154,13 @@ type appSettings struct {
 	AgentAddressesOn   bool   `json:"agentAddressesOn"`
 	AgentAddresses     string `json:"agentAddresses"`
 	AnthropicAddresses string `json:"anthropicAddresses"`
+
+	// The owner's OpenID Connect provider (oidc.go).
+	OIDCName      string `json:"oidcName"`
+	OIDCIssuer    string `json:"oidcIssuer"`
+	OIDCClientID  string `json:"oidcClientId"`
+	OIDCSecretSet bool   `json:"oidcSecretSet"`
+	OIDCLink      bool   `json:"oidcLink"`
 }
 
 func (s *Server) loadSettings() appSettings {
@@ -192,6 +199,11 @@ func (s *Server) loadSettings() appSettings {
 		AgentAddressesOn:         s.boolSetting(settingAgentAddressesOn),
 		AgentAddresses:           s.setting(settingAgentAddresses, ""),
 		AnthropicAddresses:       anthropicOutbound,
+		OIDCName:                 s.setting(settingOIDCName, ""),
+		OIDCIssuer:               s.setting(settingOIDCIssuer, ""),
+		OIDCClientID:             s.setting(settingOIDCID, ""),
+		OIDCSecretSet:            s.setting(settingOIDCSecret, "") != "",
+		OIDCLink:                 s.setting(settingOIDCLink, "") == "1",
 	}
 	res.MailProvider, res.MailAddress = s.mailProviderConfigured()
 	res.MailFrom = s.setting("mail_from_override", "")
@@ -243,6 +255,12 @@ func (s *Server) handlePutSettings(w http.ResponseWriter, r *http.Request) {
 		CreatePersonalWorkspaces *bool   `json:"createPersonalWorkspaces"`
 		AgentAddressesOn         *bool   `json:"agentAddressesOn"`
 		AgentAddresses           *string `json:"agentAddresses"`
+
+		OIDCName     *string `json:"oidcName"`
+		OIDCIssuer   *string `json:"oidcIssuer"`
+		OIDCClientID *string `json:"oidcClientId"`
+		OIDCSecret   *string `json:"oidcClientSecret"`
+		OIDCLink     *bool   `json:"oidcLink"`
 	}
 	if err := decodeJSON(w, r, &body); err != nil {
 		httpError(w, 400, "invalid JSON")
@@ -264,6 +282,10 @@ func (s *Server) handlePutSettings(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		msTenant = v
+	}
+	if body.OIDCIssuer != nil && !validOIDCIssuer(strings.TrimSpace(*body.OIDCIssuer)) {
+		httpErrorCode(w, 400, "oidc_issuer_invalid", "The issuer must be an HTTPS address.")
+		return
 	}
 	if body.AgentAddresses != nil {
 		s.setSetting(settingAgentAddresses, strings.TrimSpace(*body.AgentAddresses))
@@ -335,6 +357,28 @@ func (s *Server) handlePutSettings(w http.ResponseWriter, r *http.Request) {
 	}
 	setSecret("oauth_google_secret", body.GoogleSecret)
 	setSecret("oauth_ms_secret", body.MSSecret)
+	// A new issuer or client gets neither the old secret nor the trust given to
+	// the old provider to link accounts by address. Both are given again, the
+	// trust in a save of its own once the new provider is in place.
+	if (body.OIDCIssuer != nil && strings.TrimSpace(*body.OIDCIssuer) != s.setting(settingOIDCIssuer, "")) ||
+		(body.OIDCClientID != nil && strings.TrimSpace(*body.OIDCClientID) != s.setting(settingOIDCID, "")) {
+		if s.setting(settingOIDCIssuer, "") != "" {
+			body.OIDCLink = nil
+		}
+		s.setSetting(settingOIDCSecret, "")
+		s.setSetting(settingOIDCLink, "")
+	}
+	set(settingOIDCName, body.OIDCName)
+	set(settingOIDCIssuer, body.OIDCIssuer)
+	set(settingOIDCID, body.OIDCClientID)
+	setSecret(settingOIDCSecret, body.OIDCSecret)
+	if body.OIDCLink != nil {
+		v := ""
+		if *body.OIDCLink {
+			v = "1"
+		}
+		s.setSetting(settingOIDCLink, v)
+	}
 	if body.HTTPSEnabled != nil {
 		v := ""
 		if *body.HTTPSEnabled {
@@ -801,6 +845,7 @@ func (s *Server) handleSignupPolicy(w http.ResponseWriter, r *http.Request) {
 		"instanceName":   s.setting("instance_name", ""),
 		"oauthGoogle":    g,
 		"oauthMicrosoft": m,
+		"oidcName":       s.oidcName(),
 	})
 }
 
