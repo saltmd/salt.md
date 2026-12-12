@@ -2,9 +2,8 @@
 
 ## Reporting a vulnerability
 
-Write to **dev@salt.md**, or open a private advisory through GitHub's
-[report a vulnerability](https://github.com/saltmd/salt.md/security/advisories/new)
-form. Please do not open a public issue for a security problem.
+Write to **dev@salt.md**. Please do not open a public issue for a security
+problem.
 
 You will get an acknowledgement within 72 hours. salt.md is maintained by one
 person, so a fix takes as long as it takes. You will be told what is happening
