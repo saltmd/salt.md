@@ -158,7 +158,7 @@ type rowFilter struct {
 	Values          []string
 	Value2          string
 	// Kind is the property's type where where() has to compare differently,
-	// "number" or "checkbox", and empty otherwise. Set per query by
+	// "number", "checkbox" or "date", and empty otherwise. Set per query by
 	// typeFilters, because where() has no schema.
 	Kind string
 }
@@ -176,7 +176,7 @@ func (s *Server) typeFilters(collectionID string, filters []rowFilter) []rowFilt
 	for _, p := range schema {
 		id, _ := p["id"].(string)
 		switch t, _ := p["type"].(string); t {
-		case "number", "checkbox":
+		case "number", "checkbox", "date":
 			kinds[id] = t
 		}
 	}
@@ -321,6 +321,16 @@ func (f rowFilter) where() (string, []any) {
 			op = "is"
 		}
 	}
+	// A date may carry a time of day ("2026-07-18T14:30"), and a filter
+	// usually names days. Compared whole, the time made "is today" miss the
+	// call at 14:30, "between the 10th and the 14th" drop everything timed on
+	// the 14th, and "after the 14th" take it in. So a filter that names days
+	// compares the day; one that names a moment (an agent may pass
+	// "2026-07-18T12:00") still compares the whole value. Contains stays a
+	// search in the text, time included, as it is in the browser.
+	if f.Kind == "date" && op != "contains" && namesDays(append([]string{f.Value, f.Value2}, f.vals()...)) {
+		ex = "substr(" + ex + ", 1, 10)"
+	}
 	vals := f.vals()
 	// A half-typed relative day ("today-") is not a value yet. Comparing it
 	// literally would empty the table mid-keystroke, so the condition waits
@@ -398,6 +408,17 @@ func (f rowFilter) where() (string, []any) {
 		return "(" + ex + " >= ? AND " + ex + " <= ?)", []any{f.Value, f.Value2}
 	}
 	return "", nil
+}
+
+// namesDays reports whether every value a date condition compares against is
+// a bare day, "2026-07-18", rather than a moment with a time of day.
+func namesDays(values []string) bool {
+	for _, v := range values {
+		if len(v) > 10 {
+			return false
+		}
+	}
+	return true
 }
 
 // typedIs is "is" and "is not" on a number or a checkbox, compared the way the

@@ -235,8 +235,10 @@ export const api = {
       body: JSON.stringify({ name, email, password, code }),
     }),
   // scopes: the whole account, each workspace, and each collection that has a
-  // date property at all (W120). url/webcal stay the unscoped pair.
-  icsInfo: (rotate = false) =>
+  // date property at all (W120). url/webcal stay the unscoped pair. tz goes
+  // into every link: the zone a stored time of day is meant in, so a calendar
+  // app that reads a time with no zone as UTC (Outlook) shows it right.
+  icsInfo: (rotate = false, tz = '') =>
     req<{
       url: string;
       webcal: string;
@@ -246,7 +248,10 @@ export const api = {
         name: string;
         links: { url: string; webcal: string };
       }[];
-    }>(`/api/ics${rotate ? '?rotate=1' : ''}`),
+    }>(
+      '/api/ics?' +
+        new URLSearchParams({ ...(rotate ? { rotate: '1' } : {}), ...(tz ? { tz } : {}) }).toString(),
+    ),
   twoFAStatus: () => req<{ enabled: boolean }>('/api/2fa'),
   twoFASetup: () =>
     req<{ secret: string; otpauthUrl: string; qr: string }>('/api/2fa/setup', { method: 'POST' }),

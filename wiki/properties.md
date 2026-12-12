@@ -188,8 +188,12 @@ both columns.
 ### date
 
 A calendar date, `2026-07-18`, optionally with a time, `2026-07-18T14:30`. The
-cell is a date picker, so the interface writes dates without a time; a time can
-arrive from an import or from an agent, and is shown when it is there.
+cell is a date picker. **Include time** in **Properties** adds a time field
+beside it, for a follow-up that is a call at 14:30 rather than a day. The time
+stays optional per row: leave it empty and the date is all-day, as before.
+Switching the setting changes no stored value. A time can also arrive from an
+import or from an agent; a cell that holds one shows its time field even
+without the setting, so it can be changed or taken out.
 
 **A date is never converted between time zones.** A deadline on the 18th is the
 18th for a reader in Auckland and for one in Los Angeles. This is deliberate and
@@ -200,16 +204,21 @@ in their zone. See [Language and time](language-and-time.md).
 **Dates carry urgency where they are read rather than edited**, on a board
 card, on a gallery card, and anywhere the row is read-only: a date in the past
 is drawn in bold orange, today and tomorrow in bold amber, everything else
-quietly. A cell you can type into is a plain date picker and shows no colour at
+quietly. A time that has gone by today counts as past: the call at 09:00 is
+orange at 11:00. A cell you can type into is a plain date picker and shows no colour at
 all, so the same deadline is orange on the board and black in the table.
 
-**Filters** with is, is not, after, before, is empty, is not empty. **Sorts**
-chronologically, because the stored form sorts correctly as text.
+**Filters** with is, is not, after, before, is empty, is not empty. A filter
+that names a day compares the day, so *is today* finds the call at 14:30 and a
+range ending on the 14th keeps everything on the 14th. **Sorts**
+chronologically, because the stored form sorts correctly as text; on one day a
+date without a time comes first.
 
-A date property is what a [calendar or timeline view](views.md) needs, and it is
-also what feeds a calendar subscription: every date value of every row becomes
-one event, named after the row and the property, all-day unless the value
-carries a time.
+A date property is what a [calendar or timeline view](views.md) needs (the
+calendar writes a time ahead of the title and orders a day by it), and it is
+also what feeds a [calendar subscription](automation.md#the-calendar-feed):
+every date value of every row becomes one event, named after the row and the
+property, all-day unless the value carries a time.
 
 **On a board card** it is a labelled fact. If a card has only one fact and the
 property is literally called "Date" (or the German `Datum`), the label is

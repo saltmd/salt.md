@@ -16,10 +16,12 @@ import (
 // formSchemaProp is the subset of a collection property a public form needs to
 // render and validate a field. Options are used to reject unknown select ids.
 type formSchemaProp struct {
-	ID      string `json:"id"`
-	Name    string `json:"name"`
-	Type    string `json:"type"`
-	Options []struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	Type string `json:"type"`
+	// A date that offers a time of day offers it on the form as well.
+	DateTime bool `json:"dateTime,omitempty"`
+	Options  []struct {
 		ID    string `json:"id"`
 		Name  string `json:"name"`
 		Color string `json:"color"`

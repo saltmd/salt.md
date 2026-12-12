@@ -270,6 +270,23 @@ export default function SchemaEditor({
     if (p.type === 'number') {
       return <div className="schema-config">{numberDisplayFields(p)}</div>;
     }
+    // Whether a time of day is offered beside the date. Per value the time
+    // stays optional, so switching it on changes no stored date, and switching
+    // it off leaves the times already entered in place (and still shown).
+    if (p.type === 'date') {
+      return (
+        <div className="schema-config">
+          <label className="schema-check">
+            <input
+              type="checkbox"
+              checked={!!p.dateTime}
+              onChange={(e) => updateProp(p.id, { dateTime: e.target.checked || undefined })}
+            />
+            {t('Include time')}
+          </label>
+        </div>
+      );
+    }
     if (p.type === 'relation') {
       return (
         <div className="schema-config">

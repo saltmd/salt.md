@@ -311,6 +311,11 @@ export interface PropDef {
   // member, which is how a person property has always behaved.
   personMultiple?: boolean;
   personPool?: string[];
+  // date: offer a time of day beside the date ("2026-07-18T14:30"). Per value
+  // the time stays optional; a date without one is all-day, as before. Values
+  // never needed the setting to carry a time (an agent can write one), only
+  // the interface did to offer it.
+  dateTime?: boolean;
 }
 
 export type FilterOp =

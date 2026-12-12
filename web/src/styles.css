@@ -2735,6 +2735,34 @@ body.is-col-resizing {
 .prop-input-date:hover {
   background: var(--hover);
 }
+/* A date with its time of day (dateTime): two native fields side by side. The
+   time takes the width it needs, the day the rest. */
+.prop-datetime {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+.prop-datetime .prop-input-date {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.prop-datetime .prop-input-time,
+.form-datetime .form-input.prop-input-time {
+  flex: 0 0 auto;
+  width: auto;
+}
+.prop-input-time:disabled {
+  opacity: 0.4;
+}
+.form-datetime {
+  display: flex;
+  gap: 8px;
+}
+.form-datetime .form-input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
 
 /* "+ Add view" button + its (portaled) menu. */
 .view-add {
@@ -3068,7 +3096,8 @@ body.is-col-resizing {
   align-items: stretch;
 }
 
-.schema-config .schema-person-check {
+.schema-config .schema-person-check,
+.schema-config .schema-check {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -3380,6 +3409,13 @@ body.is-col-resizing {
 
 .calendar-event:hover {
   filter: brightness(0.95);
+}
+
+/* The time of a timed entry, ahead of its title, as a calendar app writes it. */
+.cal-event-time {
+  margin-right: 4px;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.75;
 }
 
 @media (max-width: 640px) {

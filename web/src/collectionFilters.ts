@@ -68,15 +68,24 @@ export function matchesFilter(
       vals.push(day(item));
     }
   }
+  const hi = f.value2 === undefined ? '' : isDate ? (resolveSmartDate(f.value2) ?? f.value2) : f.value2;
+  // A date may carry a time of day ("2026-07-18T14:30") and a filter usually
+  // names days, so "is today" has to find the call at 14:30 and "between the
+  // 10th and the 14th" everything on the 14th. A filter that names days
+  // compares the day; one that names a moment compares the whole value. The
+  // server applies the same rule (where() in collections.go). Contains
+  // searches the text, time included.
+  const byDay = isDate && op !== 'contains' && [value, hi, ...vals].every((x) => x.length <= 10);
+  const cell = byDay && typeof v === 'string' ? v.slice(0, 10) : v;
   // One value or several, the question is the same: does the cell hold any of
   // them. A cell may itself be a list (multiselect, relation, person).
   const holdsAny = () =>
-    Array.isArray(v)
-      ? vals.some((x) => v.includes(x))
+    Array.isArray(cell)
+      ? vals.some((x) => cell.includes(x))
       : vals.some((x) =>
-          isNumber && v !== undefined && v !== null && v !== ''
-            ? Number(v) === Number(x)
-            : x === 'true' || x === 'false' ? String(v === true) === x : String(v ?? '') === x,
+          isNumber && cell !== undefined && cell !== null && cell !== ''
+            ? Number(cell) === Number(x)
+            : x === 'true' || x === 'false' ? String(cell === true) === x : String(cell ?? '') === x,
         );
   switch (op) {
     case 'is_empty':
@@ -92,20 +101,19 @@ export function matchesFilter(
     }
     case 'gt':
     case 'lt': {
-      const nv = Number(v);
+      const nv = Number(cell);
       const nf = Number(value);
-      const cmp = !Number.isNaN(nv) && !Number.isNaN(nf) ? nv - nf : compare(String(v ?? ''), value);
+      const cmp = !Number.isNaN(nv) && !Number.isNaN(nf) ? nv - nf : compare(String(cell ?? ''), value);
       return op === 'gt' ? cmp > 0 : cmp < 0;
     }
     case 'between': {
       // Inclusive at both ends — a range named by two dates contains them.
       // ISO dates compare correctly as text, so only numbers need Number().
-      const hi = f.value2 === undefined ? '' : isDate ? (resolveSmartDate(f.value2) ?? f.value2) : f.value2;
-      const nv = Number(v);
+      const nv = Number(cell);
       if (!Number.isNaN(nv) && !Number.isNaN(Number(value)) && !Number.isNaN(Number(hi))) {
         return nv >= Number(value) && nv <= Number(hi);
       }
-      const sv = String(v ?? '');
+      const sv = String(cell ?? '');
       return sv !== '' && sv >= value && sv <= hi;
     }
     case 'is_not':

@@ -3,7 +3,7 @@ import { api } from '../api';
 import Portal from './Portal';
 import { useExclusiveModal } from '../modal';
 import { toast } from '../toast';
-import { formatBytes, formatMoment } from '../format';
+import { formatBytes, formatMoment, resolvedTimeZone } from '../format';
 import { plural, t } from '../i18n';
 import type { Webhook } from '../types';
 import GroupSyncPanel from './GroupSync';
@@ -1033,11 +1033,17 @@ export function CalendarSubModal({ onClose }: { onClose: () => void }) {
   // Which feed the links below refer to. '' is the whole account, which is what
   // the dialog offered before W120 and stays the default.
   const [pick, setPick] = useState('');
+  // The zone this browser shows times in (the account's, or the machine's on
+  // automatic) goes into the links: a due time of 14:30 is meant on this
+  // clock, and the calendar app has to be told so.
   useEffect(() => {
-    void api.icsInfo().then(setInfo).catch((e) => setLoadErr((e as Error).message || t('Loading failed')));
+    void api
+      .icsInfo(false, resolvedTimeZone())
+      .then(setInfo)
+      .catch((e) => setLoadErr((e as Error).message || t('Loading failed')));
   }, []);
   const rotate = async () => {
-    setInfo(await api.icsInfo(true));
+    setInfo(await api.icsInfo(true, resolvedTimeZone()));
     toast(t('New calendar link created (the old one no longer works)'));
   };
   const scopes = info?.scopes ?? [];
@@ -1117,6 +1123,11 @@ export function CalendarSubModal({ onClose }: { onClose: () => void }) {
                   {t('Reset the link')}
                 </button>
               </div>
+              {/* Said here because it is the first thing people ask after
+                  subscribing: "I changed it and my calendar did not". */}
+              <p className="dialog-hint">
+                {t('Your calendar app decides how often it looks for changes. Outlook on the web can take several hours.')}
+              </p>
             </>
           )}
           <button className="btn dialog-close" onClick={onClose}>{t('Close')}</button>

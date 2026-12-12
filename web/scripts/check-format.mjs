@@ -47,6 +47,19 @@ if (process.env.SALT_FMT_BUNDLE) {
   check('formatDay 2026-12-31', fmt.formatDay('2026-12-31', 'date'), '31/12/2026');
   // A date property that carries a time is floating too — not converted.
   check('formatDay timed', fmt.formatDay('2026-07-18T14:30', 'date'), '18/07/2026, 14:30');
+  check('formatDay timed, the time alone', fmt.formatDay('2026-07-18T14:30', 'time'), '14:30');
+  // A timed value is split and put back together as text, never through a
+  // Date, so the halves are what was stored, in every zone.
+  check('dayOf timed', fmt.dayOf('2026-07-18T14:30'), '2026-07-18');
+  check('dayOf bare day', fmt.dayOf('2026-07-18'), '2026-07-18');
+  check('dayOf not a date', fmt.dayOf('soon'), '');
+  check('timeOf timed', fmt.timeOf('2026-07-18T14:30'), '14:30');
+  check('timeOf with seconds', fmt.timeOf('2026-07-18T14:30:59'), '14:30');
+  check('timeOf bare day', fmt.timeOf('2026-07-18'), '');
+  check('joinDayTime', fmt.joinDayTime('2026-07-18', '14:30'), '2026-07-18T14:30');
+  check('joinDayTime takes the day of a timed value', fmt.joinDayTime('2026-07-18T09:00', '14:30'), '2026-07-18T14:30');
+  check('joinDayTime without a time is all-day', fmt.joinDayTime('2026-07-18', ''), '2026-07-18');
+  check('joinDayTime without a day is nothing', fmt.joinDayTime('', '14:30'), '');
 
   // The timeline month header — this is the one that was broken.
   check('formatMonth July 2026', fmt.formatMonth(2026, 6, 'short'), 'Jul 26');
@@ -131,6 +144,16 @@ if (process.env.SALT_FMT_BUNDLE) {
     check(`today() follows ${z}`, fmt.today(), want);
     // And the two have to agree with each other, or "due today" lies.
     check(`daysUntil(today) is 0 in ${z}`, String(fmt.daysUntil(fmt.today())), '0');
+    // nowStamp() is today() with the clock, in the stored form, so "has 14:30
+    // gone by" compares as text. Its hour is the zone's, on a 24-hour clock
+    // even when the account reads 12 hours.
+    fmt.setFormatPrefs({ timeZone: z, clock: '12' });
+    const stamp = fmt.nowStamp();
+    const hour = new Intl.DateTimeFormat('en-GB', { timeZone: z, hour: '2-digit', hourCycle: 'h23' }).format(new Date());
+    check(`nowStamp() shape in ${z}`, String(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(stamp)), 'true');
+    check(`nowStamp() day is today() in ${z}`, stamp.slice(0, 10), fmt.today());
+    check(`nowStamp() hour follows ${z}`, stamp.slice(11, 13), hour);
+    fmt.setFormatPrefs({ timeZone: z });
   }
 
   // A moment DOES move — that is the setting doing its job. Same instant, two
@@ -169,8 +192,8 @@ if (process.env.SALT_FMT_BUNDLE) {
   fmt.setFormatPrefs({});
 
   // A stored zone the browser does not know must degrade, not explode. The
-  // server checks only the SHAPE of it (no tzdata in the binary, see
-  // prefs.go), so this really can arrive.
+  // server checks only the SHAPE of it (see prefs.go), so this really can
+  // arrive.
   fmt.setFormatPrefs({ timeZone: 'Mars/Olympus' });
   check('unknown zone still formats', String(fmt.formatMoment('2026-07-18T12:00:00Z', 'time').length > 0), 'true');
   check('unknown zone leaves days alone', fmt.formatDay('2026-07-18', 'date'), '18/07/2026');

@@ -132,10 +132,20 @@ iCalendar feed your calendar app subscribes to. Open it from the user menu:
 
 One event is written per date value: the summary is the row's title with the
 property's name in parentheses, "Kickoff (Due)", and the description is the
-name of the collection it came from. A row with two date properties therefore
-produces two events. A plain date becomes an all-day event; a value that carries
-a time becomes a timed one, written without a time zone, so it shows at that
-clock time wherever the calendar is read. Events have a start and no end.
+name of the collection it came from with a link to the row underneath. A row
+with two date properties therefore produces two events. A plain date becomes an
+all-day event for that one day. A value that carries a time becomes a timed one
+of half an hour, the length Outlook gives a new appointment. Events never mark
+you as busy.
+
+**A time needs a zone, and the link carries it.** A stored 14:30 is a clock time
+with no zone, and calendar apps disagree about what that means: Outlook reads
+it as UTC and showed a 14:30 call at 15:30 in a Berlin winter. So the dialog
+adds the zone your browser shows times in to every link (`&tz=Europe/Berlin`),
+and the feed writes each time as the instant it names there. A link without a
+zone, made before this or by hand, falls back to the zone in your
+[account settings](language-and-time.md); with neither, the time goes out as
+before, without a zone.
 
 The dialog offers a **scope** under *What should the calendar contain?*:
 
@@ -158,9 +168,9 @@ link**, which confirms with *"New calendar link created (the old one no longer
 works)"*.
 
 ```
-https://salt.example.com/ics/<token>.ics
-https://salt.example.com/ics/<token>.ics?workspace=<id>
-https://salt.example.com/ics/<token>.ics?collection=<id>
+https://salt.example.com/ics/<token>.ics?tz=Europe%2FBerlin
+https://salt.example.com/ics/<token>.ics?workspace=<id>&tz=Europe%2FBerlin
+https://salt.example.com/ics/<token>.ics?collection=<id>&tz=Europe%2FBerlin
 ```
 
 Five things worth knowing before you paste that link anywhere:
@@ -178,8 +188,12 @@ Five things worth knowing before you paste that link anywhere:
   an error**, so a stale subscription does not sit there flashing red in
   somebody's calendar app.
 - **The feed is read-only, and how often it is refreshed is your calendar app's
-  decision**: salt.md sets no refresh interval and no expiry on it. Editing an
-  event in your calendar changes nothing in salt.md.
+  decision.** The feed suggests every 30 minutes; Apple Calendar and Outlook on
+  Windows follow that, Outlook on the web and Google Calendar keep their own
+  pace, which can be several hours. The dialog says so under the buttons:
+  *"Your calendar app decides how often it looks for changes. Outlook on the web
+  can take several hours."* Editing an event in your calendar changes nothing in
+  salt.md.
 
 ## Content coming in
 

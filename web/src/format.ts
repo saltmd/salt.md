@@ -87,7 +87,7 @@ function build(opts: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
       f = new Intl.DateTimeFormat(locale, full);
     } catch {
       // An unknown timezone makes the constructor throw. The server checks only
-      // the SHAPE of a stored zone — it carries no tzdata, see prefs.go — so an
+      // the SHAPE of a stored zone (see prefs.go), not against a list, so an
       // unusable one can reach here, and one bad setting must never be able to
       // blank out every timestamp in the app. Drop the zone, keep the rest.
       const { timeZone: _unused, ...rest } = full;
@@ -195,6 +195,33 @@ export function formatDay(day: string | null | undefined, style: Style = 'date')
   return dtf(STYLES[style]).format(d);
 }
 
+/** The day of a stored date: "2026-07-18" from "2026-07-18T14:30". '' for
+ *  anything that is not a stored date.
+ *
+ *  Plain string work, and that is the point: a time on a date is a clock time
+ *  with no zone, so there is nothing to convert, and a Date would invent a zone
+ *  for it. A date field takes only the day; handed the whole timed value it
+ *  shows nothing at all. */
+export function dayOf(value: string | null | undefined): string {
+  return /^\d{4}-\d{2}-\d{2}/.exec(value ?? '')?.[0] ?? '';
+}
+
+/** The time of day a stored date carries, "14:30", or '' for a date without
+ *  one. Seconds and anything after them are not part of it. */
+export function timeOf(value: string | null | undefined): string {
+  return /^\d{4}-\d{2}-\d{2}T(\d{2}:\d{2})/.exec(value ?? '')?.[1] ?? '';
+}
+
+/** A stored date from its two halves. The day alone is an all-day date; a time
+ *  beside it makes "2026-07-18T14:30". No day, no value: a time on its own
+ *  names no moment. */
+export function joinDayTime(day: string, time: string): string {
+  const d = dayOf(day);
+  if (!d) return '';
+  const hm = /^(\d{2}):(\d{2})/.exec(time ?? '');
+  return hm ? `${d}T${hm[1]}:${hm[2]}` : d;
+}
+
 /** A month heading ("Jul 26", "July 2026"). Same rule as formatDay: the month
  *  asked for is the month shown. */
 export function formatMonth(year: number, monthIndex: number, style: 'short' | 'long' = 'short'): string {
@@ -243,6 +270,37 @@ export function today(): string {
   const mo = get('month');
   const d = get('day');
   return y && mo && d ? `${y}-${mo}-${d}` : toDayString(new Date());
+}
+
+/** Now as "YYYY-MM-DDTHH:MM" in the viewer's timezone, the form a timed date is
+ *  stored in, so the two compare as text.
+ *
+ *  Like today(), this follows the timezone setting, for the same reason: "has
+ *  14:30 gone by" is a question about this moment. Built from parts with a
+ *  fixed 24-hour cycle rather than through build(), which hands the account's
+ *  12-hour clock to anything that shows hours. */
+export function nowStamp(): string {
+  const d = new Date();
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const local = `${toDayString(d)}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  if (!zone) return local;
+  try {
+    const parts = new Intl.DateTimeFormat('en-US', {
+      timeZone: zone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    }).formatToParts(d);
+    const get = (k: string) => parts.find((p) => p.type === k)?.value ?? '';
+    const stamp = `${get('year')}-${get('month')}-${get('day')}T${get('hour')}:${get('minute')}`;
+    return /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(stamp) ? stamp : local;
+  } catch {
+    // An unknown zone, as in build(): fall back to the machine's clock.
+    return local;
+  }
 }
 
 export function toDayString(d: Date): string {

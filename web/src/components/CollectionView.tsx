@@ -8,7 +8,7 @@ import { useBoardDrag } from '../boardDrag';
 import { useBoardUndo } from '../boardUndo';
 import { isTypingTarget } from '../keys';
 import { tagColorClass } from '../tags';
-import { compare, firstWeekday, formatDay, formatMonth, isReadableDay, resolveSmartDate, toDayString, today, weekdayNames } from '../format';
+import { compare, firstWeekday, formatDay, formatMonth, isReadableDay, resolveSmartDate, timeOf, toDayString, today, weekdayNames } from '../format';
 import { plural, t } from '../i18n';
 import { imeComposing } from '../keys';
 import { confirm, promptText } from '../dialog';
@@ -25,7 +25,7 @@ import type {
   User as AuthUser,
   ViewDef,
 } from '../types';
-import PropertyValue, { PersonChip, PersonStack, idList, loadMembers, loadRelationOptions, type Member, type RelOption } from './PropertyValue';
+import PropertyValue, { DateTimeInput, PersonChip, PersonStack, idList, loadMembers, loadRelationOptions, type Member, type RelOption } from './PropertyValue';
 import { useCurrentUser } from '../userContext';
 import { initials, nameColor } from './CommentsPanel';
 import { openCollectionRow, openPageAux } from '../pageOpen';
@@ -1291,14 +1291,7 @@ export function formField(def: PropDef, value: unknown, onChange: (v: unknown) =
         />
       );
     case 'date':
-      return (
-        <input
-          className="form-input"
-          type="date"
-          value={(value as string) || ''}
-          onChange={(e) => onChange(e.target.value)}
-        />
-      );
+      return <DateTimeInput form value={value} withTime={def.dateTime} onChange={onChange} />;
     case 'checkbox':
       return (
         <input
@@ -2990,6 +2983,20 @@ function CalendarView({
     const key = v.slice(0, 10);
     (byDate.get(key) ?? byDate.set(key, []).get(key)!).push(r);
   }
+  // Within a day, the way a calendar app orders it: what has no time first,
+  // then the rest by the clock. The sort is stable, so rows of the same time
+  // keep the view's order.
+  const clock = (r: Row) => {
+    const v = r.props[dateProp];
+    return typeof v === 'string' ? timeOf(v) : '';
+  };
+  for (const list of byDate.values()) {
+    list.sort((a, b) => {
+      const x = clock(a);
+      const y = clock(b);
+      return x < y ? -1 : x > y ? 1 : 0;
+    });
+  }
 
   const first = new Date(month.getFullYear(), month.getMonth(), 1);
   // Where the week starts is a property of the language, not of the code:
@@ -3032,6 +3039,9 @@ function CalendarView({
                   onAuxClick={(e) => openPageAux(e, r.id, { onNavigate, onOpenInNewTab })}
                   title={r.title}
                 >
+                  {clock(r) && (
+                    <span className="cal-event-time">{formatDay(String(r.props[dateProp]), 'time')}</span>
+                  )}
                   {r.icon && <span className="inline-icon"><PageIcon icon={r.icon} size={14} /> </span>}
                   {r.title || t('Untitled')}
                   {!!r.tags?.length && (

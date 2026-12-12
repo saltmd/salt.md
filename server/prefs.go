@@ -64,13 +64,12 @@ var (
 	rxRegion = regexp.MustCompile(`^[a-zA-Z]{2,3}(-[A-Za-z0-9]{2,8}){0,3}$`)
 	// A zone name by SHAPE only, not against a list.
 	//
-	// The binary carries no timezone database: CGO is off and `time/tzdata` is
-	// not imported, so `time.LoadLocation` here would fail for every zone on a
-	// machine without system tzdata and reject valid input. The browser is the
-	// authority — it offers the list (Intl.supportedValuesOf) and it does the
-	// formatting. This check only keeps junk and injection shapes out of the
-	// column; format.ts falls back to automatic if a stored zone turns out to
-	// be unknown, so a bad value degrades instead of breaking the page.
+	// The browser is the authority on which zones exist: it offers the list
+	// (Intl.supportedValuesOf) and it does the formatting, and its list and the
+	// one Go embeds for the calendar feed (time/tzdata, see ics.go) need not
+	// agree name for name. This check only keeps junk and injection shapes out
+	// of the column; format.ts falls back to automatic if a stored zone turns
+	// out to be unknown, so a bad value degrades instead of breaking the page.
 	rxTimeZone = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_+-]*(/[A-Za-z0-9_+-]+){0,2}$`)
 )
 

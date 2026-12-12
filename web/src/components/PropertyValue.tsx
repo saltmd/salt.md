@@ -4,7 +4,7 @@ import { confirm } from '../dialog';
 import type { ChecklistItem, PropDef, PropOption } from '../types';
 import Portal from './Portal';
 import { OPTION_HEXES, optionPalette, optionSlug } from '../selectOptions';
-import { daysUntil, formatDay, formatMoment, formatNumber } from '../format';
+import { dayOf, daysUntil, formatDay, formatMoment, formatNumber, joinDayTime, nowStamp, timeOf } from '../format';
 import { showActivityFor } from './ActivityLogHost';
 import { initials, nameColor } from './CommentsPanel';
 import { Check, ExternalLink, Link2 as LinkIcon, Plus, Trash2 } from 'lucide-react';
@@ -264,13 +264,65 @@ const fmtDate = (v: string) => formatDay(v, 'date') || v;
 
 // A due date only says something once you can see urgency without doing the
 // arithmetic — that is why a Trello board reads at a glance. Overdue red,
-// today and tomorrow amber, everything else quiet.
+// today and tomorrow amber, everything else quiet. A time of day that has gone
+// by is overdue too, not merely due today: the call at 09:00 is late at 11:00.
 function dateUrgency(v: string): '' | ' is-overdue' | ' is-soon' {
   const days = daysUntil(v);
   if (days === null) return '';
   if (days < 0) return ' is-overdue';
+  const time = timeOf(v);
+  if (days === 0 && time && joinDayTime(v, time) < nowStamp()) return ' is-overdue';
   if (days <= 1) return ' is-soon';
   return '';
+}
+
+/** A date, and its time of day where the property offers one (dateTime).
+ *
+ *  Two native fields rather than one datetime-local: a follow-up is a day
+ *  ("Monday") or a moment ("Monday 14:30"), and datetime-local cannot leave
+ *  the time out. An empty time is the all-day date it always was. A value that
+ *  already carries a time shows its time field even where the property does
+ *  not offer one, so the time an agent wrote is seen and can be taken out
+ *  again, instead of being dropped by the next change of the day.
+ *
+ *  `form` is the form view's look; the default is the cell's. */
+export function DateTimeInput({
+  value,
+  withTime,
+  onChange,
+  form,
+}: {
+  value: unknown;
+  withTime?: boolean;
+  onChange: (v: string) => void;
+  form?: boolean;
+}) {
+  const raw = typeof value === 'string' ? value : '';
+  const day = dayOf(raw);
+  const time = timeOf(raw);
+  const cls = form ? 'form-input' : 'prop-input prop-input-date';
+  const dayField = (
+    <input
+      className={cls}
+      type="date"
+      value={day}
+      onChange={(e) => onChange(e.target.value ? joinDayTime(e.target.value, time) : '')}
+    />
+  );
+  if (!withTime && !time) return dayField;
+  return (
+    <span className={form ? 'form-datetime' : 'prop-datetime'}>
+      {dayField}
+      <input
+        className={cls + ' prop-input-time'}
+        type="time"
+        value={time}
+        disabled={!day}
+        aria-label={t('Time')}
+        onChange={(e) => onChange(joinDayTime(day, e.target.value))}
+      />
+    </span>
+  );
 }
 
 // Format a computed (rollup/formula) value for display. The server sends either
@@ -1091,14 +1143,7 @@ export default function PropertyValue({
         ) : compact ? null : (
           <span className="prop-empty" />
         );
-      return (
-        <input
-          className="prop-input prop-input-date"
-          type="date"
-          value={(value as string) || ''}
-          onChange={(e) => onChange!(e.target.value)}
-        />
-      );
+      return <DateTimeInput value={value} withTime={def.dateTime} onChange={(v) => onChange!(v)} />;
     case 'url':
       return <UrlValue def={def} value={value} onChange={onChange} readOnly={readOnly} compact={compact} />;
     case 'person':

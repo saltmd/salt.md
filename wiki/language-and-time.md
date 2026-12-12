@@ -198,10 +198,10 @@ the 18th. An hour ahead is not enough: that reads 23:30, still the 18th. Set it
 to Honolulu and the moment falls back to the 18th at midday; the deadline still
 says the 18th.
 
-**A day can carry a time, and that changes nothing.** The date field in the
-interface writes a bare day, but a value written over the API or by an agent may
-be a day plus a time, `2026-07-18T14:30`. It is then shown as the day and the
-time, and it is still never converted. 14:30 is 14:30 for every reader, in
+**A day can carry a time, and that changes nothing.** A date property with
+**Include time** offers a time beside the day, and a value written over the API
+or by an agent may carry one too: `2026-07-18T14:30`. It is shown as the day and
+the time, and it is still never converted. 14:30 is 14:30 for every reader, in
 every zone.
 
 **There is one deliberate exception, and it has a direction.** "What day is it
@@ -279,9 +279,11 @@ a new account starts on automatic.
   `2026-07-18`, and numbers with a dot. See [Sharing](sharing.md).
 - **The calendar feed you subscribe to** carries dates as dates: a date property
   with no time becomes an all-day entry, which your calendar app then displays in
-  its own way. A date that carries a time becomes a timed entry with no zone
-  attached, so the calendar app reads 14:30 as 14:30 wherever it is. Your salt.md
-  zone setting has no effect on the feed.
+  its own way. A date that carries a time is written as the instant 14:30 names
+  in the zone the subscription link was made in (the dialog adds the one your
+  browser shows times in), else in the zone of your account setting. Outlook
+  reads a time without a zone as UTC, which is why it is never left without one
+  when a zone is known. See [the calendar feed](automation.md#the-calendar-feed).
 - **[Search](search.md) folds and stems the same way for everybody.** Umlauts and
   accents are folded before indexing, and a handful of German endings are trimmed
   to make compound words findable. That is a property of the index, not of your
