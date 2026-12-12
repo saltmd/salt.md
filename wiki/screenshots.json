@@ -51,7 +51,7 @@
         }
       ],
       "takenAt": {
-        "web/src/components/Login.tsx": "bae6bf56b013",
+        "web/src/components/Login.tsx": "b3b5d88f5e77",
         "web/src/theme.css": "6a5de72d7e2c"
       },
       "instance": "anon",
@@ -779,7 +779,7 @@
       ],
       "takenAt": {
         "web/src/components/AdminSettings.tsx": "77a733ed8d92",
-        "server/oauth.go": "4c37b3ba837c",
+        "server/oauth.go": "758b020a3454",
         "web/src/theme.css": "6a5de72d7e2c"
       },
       "element": ".dialog"

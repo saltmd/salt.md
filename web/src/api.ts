@@ -567,7 +567,7 @@ export const api = {
     }),
   // Signing an agent in (oauth_provider.go). Both need a browser session —
   // approving a grant with a token would be a key minting a better key.
-  oauthRequestInfo: (clientId: string) =>
+  oauthRequestInfo: (clientId: string, redirectUri: string) =>
     req<{
       clientName: string;
       clientId: string;
@@ -575,7 +575,8 @@ export const api = {
       instanceName: string;
       host: string;
     }>(
-      '/api/oauth/request?client_id=' + encodeURIComponent(clientId),
+      '/api/oauth/request?client_id=' + encodeURIComponent(clientId) +
+        '&redirect_uri=' + encodeURIComponent(redirectUri),
     ),
   oauthApprove: (body: {
     clientId: string;

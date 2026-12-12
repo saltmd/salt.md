@@ -23,6 +23,10 @@ function oauthNextParam(): string {
 
 function nextDestination(): string {
   const raw = new URLSearchParams(window.location.search).get('next') ?? '';
+  // A control character anywhere refuses the whole value, the same rule as
+  // safeNext on the server: the browser deletes tab and line breaks from a URL
+  // before reading it, so '/<tab>/evil.example' would arrive as '//evil.example'.
+  if (/[\u0000-\u001f\u007f-\u009f]/.test(raw)) return '';
   if (!raw.startsWith('/') || raw.startsWith('//') || raw.startsWith('/\\')) return '';
   return raw;
 }

@@ -257,17 +257,14 @@ func (s *Server) handleOAuthAuthorize(w http.ResponseWriter, r *http.Request) {
 		oauthError(w, 400, "invalid_redirect_uri", "redirect_uri does not match a registered one")
 		return
 	}
-	state := q.Get("state")
+	// Errors AFTER the target is verified are refused here as well, never sent
+	// back to it. Registration is open to anybody (MCP clients register
+	// themselves), so a registered redirect_uri proves nothing about who owns
+	// it: bouncing a malformed request there made this endpoint a one-click
+	// redirect to any site, no sign-in needed (RFC 9700, 4.11.2). A real client
+	// asks for a code with S256 and never lands here.
 	fail := func(code, desc string) {
-		u, _ := url.Parse(redirectURI)
-		v := u.Query()
-		v.Set("error", code)
-		v.Set("error_description", desc)
-		if state != "" {
-			v.Set("state", state)
-		}
-		u.RawQuery = v.Encode()
-		http.Redirect(w, r, u.String(), http.StatusFound)
+		oauthError(w, 400, code, desc)
 	}
 	if q.Get("response_type") != "code" {
 		fail("unsupported_response_type", "only response_type=code is supported")
@@ -741,6 +738,14 @@ func (s *Server) handleOAuthRequestInfo(w http.ResponseWriter, r *http.Request) 
 	c, err := s.connectorClient(r.URL.Query().Get("client_id"))
 	if err != nil {
 		httpErrorCode(w, 404, "unknown_client", "unknown client_id")
+		return
+	}
+	// Declining sends the browser to redirect_uri straight from the screen,
+	// without asking the server. So the screen opens only for a target this
+	// client registered: one typed into the address bar must not turn "Deny"
+	// into a redirect to anywhere. Approving was always checked (handleOAuthApprove).
+	if !c.allows(r.URL.Query().Get("redirect_uri")) {
+		httpErrorCode(w, 400, "invalid_redirect_uri", "redirect_uri does not match a registered one")
 		return
 	}
 	type wsInfo struct {

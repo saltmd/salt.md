@@ -58,10 +58,10 @@ export default function OAuthConsent() {
 
   useEffect(() => {
     void api
-      .oauthRequestInfo(clientId)
+      .oauthRequestInfo(clientId, redirectUri)
       .then(setInfo)
       .catch((e) => setError(e instanceof Error ? e.message : String(e)));
-  }, [clientId]);
+  }, [clientId, redirectUri]);
 
   const toggle = (id: string) =>
     setPicked((prev) => {

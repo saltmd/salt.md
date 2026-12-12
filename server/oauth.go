@@ -15,6 +15,7 @@ import (
 	"regexp"
 	"strings"
 	"time"
+	"unicode"
 )
 
 // OAuth login (wave 41): "sign in with Google/Microsoft" as a product
@@ -154,14 +155,21 @@ type oauthTx struct {
 // protocol-relative "//evil.example", a backslash Windows treats as a slash —
 // is dropped. This value ends up in a redirect after a successful sign-in,
 // which makes it exactly the shape an open redirect is built from.
+//
+// A control character ANYWHERE drops the whole value, not only a line break.
+// A browser deletes tab, CR and LF from a URL before it reads it, so
+// "/<tab>/evil.example" passes every prefix test here and still arrives as
+// "//evil.example", another site. Checked before the prefixes for that reason:
+// the prefixes are only true of what the browser will actually see once no
+// such character is left in it.
 func safeNext(v string) string {
 	if v == "" || !strings.HasPrefix(v, "/") {
 		return ""
 	}
-	if strings.HasPrefix(v, "//") || strings.HasPrefix(v, "/\\") {
+	if strings.ContainsFunc(v, unicode.IsControl) {
 		return ""
 	}
-	if strings.ContainsAny(v, "\r\n") {
+	if strings.HasPrefix(v, "//") || strings.HasPrefix(v, "/\\") {
 		return ""
 	}
 	return v

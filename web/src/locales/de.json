@@ -767,6 +767,7 @@
   "Sign-in failed.": "Anmeldung fehlgeschlagen.",
   "Sign-in session length (days)": "Login-Sitzungsdauer (Tage)",
   "Sign-in was cancelled.": "Anmeldung abgebrochen.",
+  "This request names an address its app never registered. Nothing was shared.": "Diese Anfrage nennt eine Adresse, die die App nie angemeldet hat. Es wurde nichts freigegeben.",
   "Signed in as": "Angemeldet als",
   "Signed-in connections": "Angemeldete Verbindungen",
   "Snapshots are taken on save (at most every 2 minutes, the latest 50).": "Snapshots werden beim Speichern angelegt (max. alle 2 Min., neueste 50).",

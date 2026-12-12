@@ -173,9 +173,10 @@ func TestPKCEIsRequiredAndMustBeS256(t *testing.T) {
 		r.Header.Set("Cookie", cookie)
 		rec := httptest.NewRecorder()
 		s.ServeHTTP(rec, r)
-		loc := rec.Header().Get("Location")
-		if !strings.Contains(loc, "error=invalid_request") {
-			t.Errorf("authorize accepted %q — it went to %q", q, loc)
+		// Refused on the spot, not bounced to the client: see
+		// TestAuthorizeNeverBouncesAnErrorToTheClient for why.
+		if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "invalid_request") {
+			t.Errorf("authorize accepted %q: %d, went to %q", q, rec.Code, rec.Header().Get("Location"))
 		}
 	}
 	// And a wrong verifier never becomes a token.
@@ -222,6 +223,71 @@ func TestRedirectURIIsComparedExactly(t *testing.T) {
 		"client_id": {client}, "redirect_uri": {"https://evil.example/cb"}, "code_verifier": {"v"},
 	}); status == http.StatusOK {
 		t.Error("the token endpoint accepted a redirect_uri that was never authorized")
+	}
+}
+
+// Anybody can register a client, with any https address as its target. So a
+// registered redirect_uri says nothing about who owns it, and an error sent
+// back there turned the instance into a redirect to any site: one click on a
+// link that names the instance itself, no sign-in needed (RFC 9700, 4.11.2).
+// Malformed requests are refused where they arrive instead.
+func TestAuthorizeNeverBouncesAnErrorToTheClient(t *testing.T) {
+	s := testServer(t)
+	_, cookie := signedIn(t, s, "bounce@example.test")
+	target := "https://evil.example/cb"
+	client := oauthClientFixture(t, s, target)
+
+	for _, q := range []string{
+		"response_type=token&code_challenge=abc&code_challenge_method=S256",
+		"response_type=code",
+		"response_type=code&code_challenge=abc&code_challenge_method=plain",
+	} {
+		for _, session := range []string{"", cookie} {
+			r := httptest.NewRequest("GET", "/oauth/authorize?"+q+"&client_id="+client+"&redirect_uri="+url.QueryEscape(target)+"&state=s", nil)
+			if session != "" {
+				r.Header.Set("Cookie", session)
+			}
+			rec := httptest.NewRecorder()
+			s.ServeHTTP(rec, r)
+			if loc := rec.Header().Get("Location"); strings.HasPrefix(loc, "https://evil.example") {
+				t.Errorf("%q (signed in: %v) sent the browser to %s", q, session != "", loc)
+			}
+			if rec.Code != http.StatusBadRequest {
+				t.Errorf("%q (signed in: %v): got %d, want 400", q, session != "", rec.Code)
+			}
+		}
+	}
+}
+
+// The consent screen sends somebody who declines to redirect_uri on its own,
+// without asking the server. A target typed into the address bar must
+// therefore keep the screen from opening at all: otherwise "Deny" is a
+// redirect to anywhere, under the name of whichever client was borrowed.
+func TestTheConsentScreenOpensOnlyForARegisteredTarget(t *testing.T) {
+	s := testServer(t)
+	_, cookie := signedIn(t, s, "consent@example.test")
+	redirect := "https://claude.ai/cb"
+	client := oauthClientFixture(t, s, redirect)
+
+	ask := func(target string) *httptest.ResponseRecorder {
+		q := "/api/oauth/request?client_id=" + client
+		if target != "" {
+			q += "&redirect_uri=" + url.QueryEscape(target)
+		}
+		r := httptest.NewRequest("GET", q, nil)
+		r.Header.Set("Cookie", cookie)
+		rec := httptest.NewRecorder()
+		s.ServeHTTP(rec, r)
+		return rec
+	}
+	for _, evil := range []string{"https://evil.example/cb", "https://claude.ai/cb/", ""} {
+		rec := ask(evil)
+		if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "invalid_redirect_uri") {
+			t.Errorf("redirect_uri %q opened the consent screen: %d %s", evil, rec.Code, rec.Body.String())
+		}
+	}
+	if rec := ask(redirect); rec.Code != http.StatusOK {
+		t.Errorf("the registered target was refused: %d %s", rec.Code, rec.Body.String())
 	}
 }
 

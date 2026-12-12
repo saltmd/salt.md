@@ -227,6 +227,10 @@ export function serverMessage(code: string, fallback: string, data?: ErrorData):
     // URL, so the code rides in the query string instead. Same bargain.
     case 'oauth_not_configured':
       return t('This sign-in method is not configured.');
+    // The consent screen for an agent, opened with a target its client never
+    // registered: an address put together by hand, so nothing is offered.
+    case 'invalid_redirect_uri':
+      return t('This request names an address its app never registered. Nothing was shared.');
     case 'oauth_cancelled':
       return t('Sign-in was cancelled.');
     case 'oauth_expired':
