@@ -37,7 +37,7 @@ RUN go mod tidy && CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} \
     go build -trimpath -ldflags="-s -w -X salt/server.Version=${VERSION}" -o /salt .
 
 # --- Runtime ---
-FROM alpine:3.20
+FROM alpine:3.25
 RUN adduser -D -H salt && mkdir -p /data && chown salt /data
 USER salt
 ENV SALT_ADDR=:8420 SALT_DATA=/data
